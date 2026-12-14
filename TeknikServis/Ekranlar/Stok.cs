@@ -1,0 +1,246 @@
+using System.Data;
+using TeknikServis.Formlar;
+using TeknikServis.Siniflar;
+using static TeknikServis.Siniflar.DepoMusteriYardimci;
+
+namespace TeknikServis.Ekranlar
+{
+    /// <summary>Stok ekranı (Depo): parça listesi, filtreler, kritik stok vurgusu ve bekleyen talep rozeti.</summary>
+    public partial class Stok : UserControl
+    {
+        private readonly List<Image> yuklenenResimler = new();
+        private bool yukleniyor;
+
+        public Stok()
+        {
+            InitializeComponent();
+            TabloyuKur();
+        }
+
+        private void Stok_Load(object sender, EventArgs e)
+        {
+            yukleniyor = true;
+            Yardimci.TabloBicimle(dgvStok);
+            SabitRenkleriUygula();
+            TurleriYukle();
+            ModelleriYukle(null);
+            yukleniyor = false;
+
+            BekleyenTalepRozetiniGuncelle();
+            ListeyiYukle();
+        }
+
+        private void TabloyuKur()
+        {
+            dgvStok.Columns.Clear();
+            dgvStok.AutoGenerateColumns = false;
+
+            var colFoto = new DataGridViewImageColumn
+            {
+                Name = "Foto",
+                HeaderText = "Foto",
+                ImageLayout = DataGridViewImageCellLayout.Zoom,
+                Width = 64,
+                Resizable = DataGridViewTriState.False
+            };
+            dgvStok.Columns.Add(colFoto);
+            dgvStok.Columns.Add(new DataGridViewTextBoxColumn { Name = "ParcaAdi", HeaderText = "Parça adı", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+            dgvStok.Columns.Add(new DataGridViewTextBoxColumn { Name = "TurAdi", HeaderText = "Tür", Width = 110 });
+            dgvStok.Columns.Add(new DataGridViewTextBoxColumn { Name = "UyumluModel", HeaderText = "Uyumlu model", Width = 175 });
+            dgvStok.Columns.Add(SagSutun("Stok", "Stok", 66));
+            dgvStok.Columns.Add(SagSutun("Kritik", "Kritik", 66));
+            dgvStok.Columns.Add(SagSutun("Alis", "Alış", 92));
+            dgvStok.Columns.Add(SagSutun("Satis", "Satış", 92));
+        }
+
+        private static DataGridViewTextBoxColumn SagSutun(string ad, string baslik, int genislik)
+        {
+            var c = new DataGridViewTextBoxColumn { Name = ad, HeaderText = baslik, Width = genislik };
+            c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            return c;
+        }
+
+        private void SabitRenkleriUygula()
+        {
+            var (rz, rk, ry) = UyariRozetRenkleri();
+            btnBekleyenTalep.BackColor = rz;
+            btnBekleyenTalep.ForeColor = ry;
+            btnBekleyenTalep.FlatAppearance.BorderSize = 1;
+            btnBekleyenTalep.FlatAppearance.BorderColor = rk;
+
+            var (kz, _) = KritikRenkleri();
+            pnlKritikKutu.BackColor = kz;
+        }
+
+        private void TurleriYukle()
+        {
+            cmbTur.Items.Clear();
+            cmbTur.Items.Add(new ComboOge(null, "Tümü"));
+            DataTable dt = Veritabani.Tablo("SELECT TurID, TurAdi FROM CihazTurleri ORDER BY TurAdi");
+            foreach (DataRow r in dt.Rows)
+                cmbTur.Items.Add(new ComboOge(Convert.ToInt32(r["TurID"]), r["TurAdi"].ToString()));
+            cmbTur.SelectedIndex = 0;
+        }
+
+        private void ModelleriYukle(int? turId)
+        {
+            cmbModel.Items.Clear();
+            cmbModel.Items.Add(new ComboOge(null, "Tümü"));
+            string sql = turId.HasValue
+                ? "SELECT ModelID, Marka || ' ' || ModelAdi AS Ad FROM Modeller WHERE TurID = @t ORDER BY Marka, ModelAdi"
+                : "SELECT ModelID, Marka || ' ' || ModelAdi AS Ad FROM Modeller ORDER BY Marka, ModelAdi";
+
+            DataTable dt = turId.HasValue
+                ? Veritabani.Tablo(sql, ("@t", turId.Value))
+                : Veritabani.Tablo(sql);
+            foreach (DataRow r in dt.Rows)
+                cmbModel.Items.Add(new ComboOge(Convert.ToInt32(r["ModelID"]), r["Ad"].ToString()));
+            cmbModel.SelectedIndex = 0;
+        }
+
+        private void BekleyenTalepRozetiniGuncelle()
+        {
+            int sayi = Convert.ToInt32(Veritabani.Deger("SELECT COUNT(*) FROM ParcaTalepleri WHERE Durum = 'Bekliyor'") ?? 0);
+            btnBekleyenTalep.Text = $"Bekleyen talep: {sayi}";
+        }
+
+        private void ListeyiYukle()
+        {
+            ResimleriTemizle();
+            dgvStok.Rows.Clear();
+
+            int? turId = (cmbTur.SelectedItem as ComboOge)?.Id;
+            int? modelId = (cmbModel.SelectedItem as ComboOge)?.Id;
+            string ara = txtAra.Text.Trim();
+
+            var kosullar = new List<string>();
+            var parametreler = new List<(string, object)>();
+
+            if (turId.HasValue)
+            {
+                kosullar.Add("p.TurID = @tur");
+                parametreler.Add(("@tur", turId.Value));
+            }
+            if (modelId.HasValue)
+            {
+                kosullar.Add("p.UyumluModelID = @mod");
+                parametreler.Add(("@mod", modelId.Value));
+            }
+            if (ara.Length > 0)
+            {
+                kosullar.Add("(p.ParcaAdi LIKE @ara OR IFNULL(m.Marka || ' ' || m.ModelAdi, '') LIKE @ara)");
+                parametreler.Add(("@ara", "%" + ara + "%"));
+            }
+
+            string where = kosullar.Count > 0 ? "WHERE " + string.Join(" AND ", kosullar) : "";
+            string sql =
+                "SELECT p.ParcaID, p.ParcaAdi, t.TurAdi, " +
+                "       CASE WHEN p.UyumluModelID IS NULL THEN 'Genel' ELSE m.Marka || ' ' || m.ModelAdi END AS UyumluModel, " +
+                "       p.StokMiktari, p.KritikStok, p.AlisFiyati, p.SatisFiyati, p.FotoDosya " +
+                "FROM Parcalar p " +
+                "JOIN CihazTurleri t ON t.TurID = p.TurID " +
+                "LEFT JOIN Modeller m ON m.ModelID = p.UyumluModelID " +
+                where +
+                " ORDER BY (p.KritikStok > 0 AND p.StokMiktari <= p.KritikStok) DESC, p.ParcaAdi";
+
+            DataTable dt = Veritabani.Tablo(sql, parametreler.ToArray());
+            Bitmap yerTutucu = YerTutucuResim(50, 38, Ikon.Kutu);
+            yuklenenResimler.Add(yerTutucu);
+
+            int kritikSayisi = 0;
+            foreach (DataRow r in dt.Rows)
+            {
+                int id = Convert.ToInt32(r["ParcaID"]);
+                int stok = Convert.ToInt32(r["StokMiktari"]);
+                int kritik = Convert.ToInt32(r["KritikStok"]);
+                bool kritikMi = kritik > 0 && stok <= kritik; // eşik 0 = takip yok (gösterge paneliyle aynı kural)
+                if (kritikMi) kritikSayisi++;
+
+                string fotoDosya = r["FotoDosya"] == DBNull.Value ? null : r["FotoDosya"].ToString();
+                Image resim = FotoYukle(fotoDosya);
+                if (resim != null) yuklenenResimler.Add(resim);
+
+                int idx = dgvStok.Rows.Add(
+                    resim ?? yerTutucu,
+                    r["ParcaAdi"].ToString(),
+                    r["TurAdi"].ToString(),
+                    r["UyumluModel"].ToString(),
+                    stok,
+                    kritik,
+                    Yardimci.Para(Convert.ToDecimal(r["AlisFiyati"])),
+                    Yardimci.Para(Convert.ToDecimal(r["SatisFiyati"]))
+                );
+                dgvStok.Rows[idx].Tag = new SatirBilgi(id, kritikMi);
+            }
+
+            lblOzet.Text = kritikSayisi > 0
+                ? $"{dt.Rows.Count} parça · {kritikSayisi} parça kritik seviyede"
+                : $"{dt.Rows.Count} parça · tüm stoklar yeterli";
+        }
+
+        private void ResimleriTemizle()
+        {
+            if (dgvStok != null && !dgvStok.IsDisposed)
+                dgvStok.Rows.Clear();
+            foreach (var r in yuklenenResimler)
+                r.Dispose();
+            yuklenenResimler.Clear();
+        }
+
+        private void dgvStok_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0) return;
+            if (dgvStok.Rows[e.RowIndex].Tag is SatirBilgi { Kritik: true })
+            {
+                var (zemin, yazi) = KritikRenkleri();
+                e.CellStyle.BackColor = zemin;
+                e.CellStyle.ForeColor = yazi;
+                e.CellStyle.Font = new Font(dgvStok.Font, FontStyle.Bold);
+            }
+        }
+
+        private void cmbTur_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (yukleniyor) return;
+            yukleniyor = true;
+            ModelleriYukle((cmbTur.SelectedItem as ComboOge)?.Id);
+            yukleniyor = false;
+            ListeyiYukle();
+        }
+
+        private void FiltreDegisti(object sender, EventArgs e)
+        {
+            if (!yukleniyor) ListeyiYukle();
+        }
+
+        private void btnEkle_Click(object sender, EventArgs e)
+        {
+            using var frm = new ParcaDuzenle();
+            if (frm.ShowDialog(this) == DialogResult.OK)
+                ListeyiYukle();
+        }
+
+        private void btnDuzenle_Click(object sender, EventArgs e) => SeciliParcayiDuzenle();
+
+        private void dgvStok_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex >= 0) SeciliParcayiDuzenle();
+        }
+
+        private void SeciliParcayiDuzenle()
+        {
+            if (dgvStok.CurrentRow?.Tag is not SatirBilgi bilgi) return;
+            using var frm = new ParcaDuzenle(bilgi.ParcaId);
+            if (frm.ShowDialog(this) == DialogResult.OK)
+                ListeyiYukle();
+        }
+
+        private void btnBekleyenTalep_Click(object sender, EventArgs e)
+        {
+            Gezinti.EkranAc(() => new ParcaTalepleri(), "Parça talepleri");
+        }
+
+        private sealed record SatirBilgi(int ParcaId, bool Kritik);
+    }
+}

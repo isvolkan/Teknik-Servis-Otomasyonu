@@ -1,0 +1,630 @@
+using System.Data;
+using System.Globalization;
+using TeknikServis.Formlar;
+using TeknikServis.Siniflar;
+
+namespace TeknikServis.Ekranlar
+{
+    /// <summary>
+    /// Servis detayı: tüm rollerin ortak ekranı. Üstte fiş no ve durum; cihaz/müşteri, ön kontrol, fotoğraflar,
+    /// teklifler, parça talepleri, ödemeler ve durum geçmişi. Alttaki butonlar role ve duruma göre değişir
+    /// (PROJE-PLANI.md "Servis akışı" buton → durum tablosu).
+    /// </summary>
+    public partial class ServisDetayi : UserControl
+    {
+        /// <summary>Gösterilen servis kaydı (Designer'da 0).</summary>
+        public int ServisId { get; }
+
+        // Kaydın o anki bilgileri (Yukle doldurur)
+        private string durum = "";
+        private bool iadeMi;
+        private bool atananBenim; // oturumdaki teknisyen bu kayda mı atanmış
+        private string fisNo = "";
+        private int fotoSayisi;
+
+        // Fotoğraf kutularındaki dosyalar (tıklayınca büyük gösterilir)
+        private PictureBox[] fotoKutulari;
+        private Label[] fotoYazilari;
+        private readonly (string dosya, string aciklama)[] fotolar = new (string, string)[ServisIslemleri.EnFazlaFoto];
+
+        // Normal akışın sırası (zaman çizelgesinde henüz gelinmemiş adımları göstermek için)
+        private static readonly string[] NormalAkis =
+        {
+            Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor, Durumlar.Tamirde,
+            Durumlar.SonKontrol, Durumlar.TeslimeHazir, Durumlar.TeslimEdildi
+        };
+        private static readonly string[] IadeAkisi =
+        {
+            Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor, Durumlar.TeslimeHazir, Durumlar.IadeEdildi
+        };
+
+        public ServisDetayi()
+        {
+            InitializeComponent();
+        }
+
+        public ServisDetayi(int servisId) : this()
+        {
+            ServisId = servisId;
+        }
+
+        private void ServisDetayi_Load(object sender, EventArgs e)
+        {
+            if (DesignMode || ServisId <= 0) return;
+
+            fotoKutulari = new[] { picFoto1, picFoto2, picFoto3, picFoto4 };
+            fotoYazilari = new[] { lblFoto1, lblFoto2, lblFoto3, lblFoto4 };
+            foreach (var g in new[] { dgvTeklifler, dgvTalepler, dgvOdemeler })
+            {
+                Yardimci.TabloBicimle(g);
+                g.RowTemplate.Height = 30;
+                g.ColumnHeadersHeight = 32;
+                g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+                g.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+                g.CellFormatting += Tablo_CellFormatting;
+            }
+            dgvTeklifler.SelectionChanged += (s, a) => ButonlariAyarla();
+            dgvTalepler.SelectionChanged += (s, a) => ButonlariAyarla();
+            Disposed += (s, a) => ResimleriBirak();
+
+            try
+            {
+                Yukle();
+            }
+            catch (Exception ex)
+            {
+                lblRolBilgi.Text = "Kayıt yüklenemedi: " + ex.Message;
+            }
+        }
+
+        // ================= Yükleme =================
+
+        private void Yukle()
+        {
+            var t = Veritabani.Tablo(
+                "SELECT s.*, c.SeriNo, c.Renk, c.MusteriID, m.Marka, m.ModelAdi, m.FotoDosya AS ModelFoto, tr.TurAdi, " +
+                "mu.AdSoyad AS Musteri, mu.Telefon, tk.AdSoyad AS Teknisyen, kb.AdSoyad AS KabulEden " +
+                "FROM ServisKayitlari s " +
+                "JOIN Cihazlar c ON c.CihazID = s.CihazID " +
+                "JOIN Modeller m ON m.ModelID = c.ModelID " +
+                "JOIN CihazTurleri tr ON tr.TurID = m.TurID " +
+                "JOIN Musteriler mu ON mu.MusteriID = c.MusteriID " +
+                "LEFT JOIN Kullanicilar tk ON tk.KullaniciID = s.TeknisyenID " +
+                "LEFT JOIN Kullanicilar kb ON kb.KullaniciID = s.KabulEdenID " +
+                "WHERE s.ServisID = @s", ("@s", ServisId));
+
+            if (t.Rows.Count == 0 || !ErisimVar(t.Rows[0]))
+            {
+                lblFisNo.Text = "";
+                lblDurum.Visible = false;
+                pnlGovde.Visible = false;
+                ButonlariGizle();
+                lblRolBilgi.Text = "Kayıt bulunamadı.";
+                return;
+            }
+
+            DataRow r = t.Rows[0];
+            fisNo = r["FisNo"].ToString();
+            durum = r["Durum"].ToString();
+            iadeMi = Convert.ToInt64(r["IadeMi"]) == 1;
+            atananBenim = r["TeknisyenID"] != DBNull.Value && Convert.ToInt32(r["TeknisyenID"]) == Oturum.Id;
+
+            UstBilgi();
+            CihazBilgisi(r);
+            OnKontrolBilgisi(r);
+            FotograflariYukle();
+            TeklifleriYukle();
+            TalepleriYukle();
+            OdemeleriYukle(r);
+            GecmisiYukle();
+            ButonlariAyarla();
+        }
+
+        /// <summary>Müşteri yalnız kendi cihazını, hızlı sorguda yalnız o fişi görür.</summary>
+        private bool ErisimVar(DataRow r)
+        {
+            if (Oturum.PersonelMi) return true;
+            if (Oturum.HizliSorguMu) return Oturum.HizliSorguServisID == ServisId;
+            return Convert.ToInt64(r["MusteriID"]) == Oturum.Id;
+        }
+
+        private void UstBilgi()
+        {
+            lblFisNo.Text = fisNo;
+            lblFisNo.Left = lblBaslik.Right + 6;
+            var (zemin, yazi) = Tema.DurumRengi(durum);
+            lblDurum.Text = durum + (iadeMi && durum != Durumlar.IadeEdildi ? " · iade" : "");
+            lblDurum.BackColor = zemin;
+            lblDurum.ForeColor = yazi;
+            lblDurum.Width = TextRenderer.MeasureText(lblDurum.Text, lblDurum.Font).Width + 24;
+            lblDurum.Left = lblFisNo.Right + 12;
+        }
+
+        private void CihazBilgisi(DataRow r)
+        {
+            string renk = Metin(r["Renk"]);
+            lblCihaz.Text = $"{r["TurAdi"]} · {r["Marka"]} {r["ModelAdi"]}";
+            lblSeri.Text = Metin(r["SeriNo"]) + (renk.Length > 0 ? $" ({renk})" : "");
+            lblMusteri.Text = Metin(r["Musteri"]);
+            lblTelefon.Text = Metin(r["Telefon"]);
+            lblTeknisyen.Text = Bos(Metin(r["Teknisyen"]), "Atanmadı");
+            lblKabulEden.Text = Bos(Metin(r["KabulEden"]), "—");
+
+            string gelis = Yardimci.Tarih(VtTarih(r["GelisTarihi"])) + " · " + r["GelisSekli"];
+            string kargoNo = Metin(r["KargoTakipNo"]);
+            lblGelis.Text = gelis + (kargoNo.Length > 0 ? $" ({kargoNo})" : "");
+
+            if (Convert.ToInt64(r["GarantiKapsaminda"]) == 1)
+                lblGaranti.Text = "Garanti kapsamında (ücretsiz)";
+            else if (r["GarantiBitis"] is string bitis && DateTime.TryParse(bitis, CultureInfo.InvariantCulture, DateTimeStyles.None, out var b))
+                lblGaranti.Text = (b.Date >= DateTime.Today ? "Bitiş: " : "Bitti: ") + Yardimci.Tarih(b);
+            else
+                lblGaranti.Text = "Yok";
+
+            picModel.Image = ServisResimleri.Yukle(Metin(r["ModelFoto"]))
+                             ?? ServisResimleri.YerTutucu(116, 116, Ikon.Cihaz, Metin(r["TurAdi"]));
+        }
+
+        private void OnKontrolBilgisi(DataRow r)
+        {
+            lblAriza.Text = Bos(Metin(r["ArizaTanimi"]), "—");
+            lblAksesuar.Text = Bos(Metin(r["Aksesuarlar"]), "Yok");
+            lblHasar.Text = Bos(Metin(r["GorunurHasar"]), "Yok");
+            lblAciliyor.Text = Convert.ToInt64(r["AciliyorMu"]) == 1 ? "Evet" : "Hayır";
+            lblOnNot.Text = Bos(Metin(r["OnKontrolNotu"]), "—");
+            // Uzun metinler kesilirse tamamı ipucunda görünsün
+            var ipucu = new ToolTip();
+            foreach (var l in new[] { lblAriza, lblAksesuar, lblHasar, lblOnNot, lblCihaz, lblGelis })
+                ipucu.SetToolTip(l, l.Text);
+            Disposed += (s, e) => ipucu.Dispose();
+        }
+
+        private void FotograflariYukle()
+        {
+            var t = Veritabani.Tablo("SELECT FotoDosya, Aciklama FROM ServisFotograflari WHERE ServisID = @s ORDER BY FotoID LIMIT @n",
+                                     ("@s", ServisId), ("@n", ServisIslemleri.EnFazlaFoto));
+            fotoSayisi = t.Rows.Count;
+            for (int i = 0; i < fotoKutulari.Length; i++)
+            {
+                if (i < t.Rows.Count)
+                {
+                    string dosya = t.Rows[i]["FotoDosya"].ToString();
+                    string aciklama = Bos(Metin(t.Rows[i]["Aciklama"]), dosya);
+                    fotolar[i] = (dosya, aciklama);
+                    fotoKutulari[i].Image = ServisResimleri.Yukle(dosya)
+                                            ?? ServisResimleri.YerTutucu(128, 94, Ikon.Cihaz, "Dosya yok");
+                    fotoKutulari[i].Cursor = Cursors.Hand;
+                    fotoYazilari[i].Text = aciklama;
+                }
+                else
+                {
+                    fotolar[i] = (null, null);
+                    fotoKutulari[i].Image = ServisResimleri.YerTutucu(128, 94, Ikon.Cihaz, "Fotoğraf yok");
+                    fotoKutulari[i].Cursor = Cursors.Default;
+                    fotoYazilari[i].Text = "";
+                }
+            }
+            lblFotoBilgi.Text = $"{fotoSayisi} / {ServisIslemleri.EnFazlaFoto}" + (fotoSayisi > 0 ? " · büyütmek için tıklayın" : "");
+        }
+
+        private void TeklifleriYukle()
+        {
+            dgvTeklifler.DataSource = Veritabani.Tablo(
+                "SELECT TeklifID, Secenek AS \"Seçenek\", Aciklama AS \"Açıklama\", Tutar, Durum AS \"Yanıt\", " +
+                "strftime('%d.%m.%Y', Tarih) AS \"Tarih\" FROM Teklifler WHERE ServisID = @s ORDER BY Secenek", ("@s", ServisId));
+            Sutunlar(dgvTeklifler, ("TeklifID", 0), ("Seçenek", 55), ("Açıklama", 230), ("Tutar", 80), ("Yanıt", 85), ("Tarih", 75));
+            lblTeklifYok.Visible = dgvTeklifler.Rows.Count == 0;
+
+            // Müşteri için ilk bekleyen seçenek seçili gelsin
+            SatirSec(dgvTeklifler, "Yanıt", "Bekliyor");
+        }
+
+        private void TalepleriYukle()
+        {
+            dgvTalepler.DataSource = Veritabani.Tablo(
+                "SELECT t.TalepID, p.ParcaAdi AS \"Parça\", t.Adet, p.StokMiktari AS \"Stok\", u.AdSoyad AS \"İsteyen\", " +
+                "t.Durum AS \"Talep\", IFNULL(t.Tedarikci, '') AS \"Tedarikçi\", strftime('%d.%m.%Y', t.TalepTarihi) AS \"Tarih\" " +
+                "FROM ParcaTalepleri t JOIN Parcalar p ON p.ParcaID = t.ParcaID " +
+                "LEFT JOIN Kullanicilar u ON u.KullaniciID = t.TalepEdenID " +
+                "WHERE t.ServisID = @s ORDER BY t.TalepID", ("@s", ServisId));
+            // Tedarikçi ve tarih varsayılan pencere boyunda kesilmesin (Senaryo E3)
+            Sutunlar(dgvTalepler, ("TalepID", 0), ("Parça", 150), ("Adet", 38), ("Stok", 38), ("İsteyen", 80), ("Talep", 86),
+                     ("Tedarikçi", 140), ("Tarih", 88));
+            lblTalepYok.Visible = dgvTalepler.Rows.Count == 0;
+
+            // Depo için işlem bekleyen ilk talep seçili gelsin
+            if (!SatirSec(dgvTalepler, "Talep", "Bekliyor"))
+                SatirSec(dgvTalepler, "Talep", "Sipariş edildi");
+        }
+
+        private void OdemeleriYukle(DataRow r)
+        {
+            dgvOdemeler.DataSource = Veritabani.Tablo(
+                "SELECT strftime('%d.%m.%Y %H:%M', o.OdemeTarihi) AS \"Tarih\", o.Tutar, o.OdemeTuru AS \"Ödeme türü\", " +
+                "u.AdSoyad AS \"Alan\" FROM Odemeler o LEFT JOIN Kullanicilar u ON u.KullaniciID = o.AlanKullaniciID " +
+                "WHERE o.ServisID = @s ORDER BY o.OdemeID", ("@s", ServisId));
+            Sutunlar(dgvOdemeler, ("Tarih", 110), ("Tutar", 80), ("Ödeme türü", 90), ("Alan", 120));
+            lblOdemeYok.Visible = dgvOdemeler.Rows.Count == 0;
+
+            string ucret = r["Ucret"] == DBNull.Value ? "—" : Yardimci.Para(Convert.ToDecimal(r["Ucret"]));
+            lblUcret.Text = (iadeMi ? "İnceleme ücreti: " : "Ücret: ") + ucret;
+        }
+
+        /// <summary>Zaman çizelgesi: yapılan adımlar (tarih, kim, açıklama) + akışta kalan adımlar soluk.</summary>
+        private void GecmisiYukle()
+        {
+            var t = Veritabani.Tablo(
+                "SELECT h.EskiDurum, h.YeniDurum, h.Aciklama, h.Tarih, u.AdSoyad, u.Rol " +
+                "FROM ServisHareketleri h LEFT JOIN Kullanicilar u ON u.KullaniciID = h.KullaniciID " +
+                "WHERE h.ServisID = @s ORDER BY h.Tarih, h.HareketID", ("@s", ServisId));
+
+            flpGecmis.SuspendLayout();
+            foreach (Control eski in flpGecmis.Controls.Cast<Control>().ToList()) eski.Dispose();
+            flpGecmis.Controls.Clear();
+
+            foreach (DataRow h in t.Rows)
+            {
+                string kim = h["AdSoyad"] == DBNull.Value
+                    ? "Müşteri"
+                    : h["AdSoyad"] + (Enum.TryParse<Rol>(h["Rol"].ToString(), out var rol) ? " · " + Oturum.RolAdi(rol) : "");
+                DateTime tarih = VtTarih(h["Tarih"]);
+                GecmisSatiri(h["YeniDurum"].ToString(), $"{kim} · {Yardimci.Tarih(tarih)} {tarih:HH:mm}", Metin(h["Aciklama"]), yapildi: true);
+            }
+
+            // Akışta sonraki adımlar (kapanmış kayıtta yok)
+            string[] akis = iadeMi ? IadeAkisi : NormalAkis;
+            string konum = durum == Durumlar.ParcaBekliyor ? Durumlar.Tamirde : durum;
+            int sira = Array.IndexOf(akis, konum);
+            if (sira >= 0)
+                foreach (string sonraki in akis.Skip(sira + 1))
+                    GecmisSatiri(sonraki, "—", "", yapildi: false);
+
+            flpGecmis.ResumeLayout();
+            flpGecmis_Resize(flpGecmis, EventArgs.Empty);
+        }
+
+        private void GecmisSatiri(string adim, string kimZaman, string aciklama, bool yapildi)
+        {
+            var satir = new Panel { Height = aciklama.Length > 0 ? 66 : 48, Margin = new Padding(0, 0, 0, 4), Tag = "yuzey" };
+
+            var (zemin, _) = Tema.DurumRengi(adim);
+            var nokta = new Label { Location = new Point(4, 6), Size = new Size(12, 12), Tag = "sabit",
+                                    BackColor = yapildi ? zemin : Tema.Cizgi };
+            Yardimci.Yuvarla(nokta);
+
+            var baslik = new Label { AutoSize = true, Location = new Point(24, 2), Text = adim,
+                                     Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold), Tag = yapildi ? null : "soluk" };
+            var alt = new Label { AutoSize = false, AutoEllipsis = true, Location = new Point(24, 23), Height = 20,
+                                  Text = kimZaman, Font = new Font("Segoe UI", 9F), Tag = "soluk",
+                                  Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+            satir.Controls.Add(nokta);
+            satir.Controls.Add(baslik);
+            satir.Controls.Add(alt);
+            if (aciklama.Length > 0)
+            {
+                var ack = new Label { AutoSize = false, AutoEllipsis = true, Location = new Point(24, 42), Height = 20,
+                                      Text = aciklama, Font = new Font("Segoe UI", 9F),
+                                      Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right };
+                satir.Controls.Add(ack);
+            }
+            satir.Width = 300;
+            foreach (Control k in satir.Controls)
+                if (k.Anchor.HasFlag(AnchorStyles.Right)) k.Width = satir.Width - 30;
+            flpGecmis.Controls.Add(satir);
+            Tema.Uygula(satir);
+        }
+
+        private void flpGecmis_Resize(object sender, EventArgs e)
+        {
+            int genislik = flpGecmis.ClientSize.Width - 4;
+            if (genislik < 100) return;
+            foreach (Control satir in flpGecmis.Controls)
+                satir.Width = genislik;
+        }
+
+        // ================= Butonlar (rol + durum) =================
+
+        private Button[] TumButonlar => new[]
+        {
+            btnOnKontrol, btnSonKontrol, btnTeslim, btnTeklif, btnParcaIste, btnTamirBitti,
+            btnOnayla, btnReddet, btnParcaVer, btnSiparis, btnGeldi
+        };
+
+        private void ButonlariGizle()
+        {
+            foreach (var b in TumButonlar) b.Visible = false;
+        }
+
+        /// <summary>Rolün butonlarını gösterir; yalnız o durumda izin verilenler etkin.</summary>
+        private void ButonlariAyarla()
+        {
+            if (fotoKutulari == null) return; // yükleme bitmedi
+            ButonlariGizle();
+            string talep = SeciliDeger(dgvTalepler, "Talep");
+
+            switch (Oturum.Rol)
+            {
+                case Rol.Kabul:
+                    Goster(btnOnKontrol, durum == Durumlar.KabulEdildi);
+                    Goster(btnSonKontrol, durum == Durumlar.SonKontrol);
+                    Goster(btnTeslim, durum == Durumlar.TeslimeHazir);
+                    break;
+                case Rol.Teknisyen:
+                    if (!atananBenim) break; // başka teknisyenin kaydı: işlem düğmesi yok
+                    Goster(btnTeklif, durum == Durumlar.OnKontrol);
+                    Goster(btnParcaIste, durum == Durumlar.Tamirde);
+                    Goster(btnTamirBitti, durum == Durumlar.Tamirde);
+                    break;
+                case Rol.Musteri:
+                    string secenek = SeciliDeger(dgvTeklifler, "Yanıt") == "Bekliyor" ? SeciliDeger(dgvTeklifler, "Seçenek") : null;
+                    btnOnayla.Text = secenek != null ? $"{secenek} seçeneğini onayla" : "Seçeneği onayla";
+                    Goster(btnOnayla, durum == Durumlar.TeklifBekliyor && secenek != null);
+                    Goster(btnReddet, durum == Durumlar.TeklifBekliyor);
+                    break;
+                case Rol.Depo:
+                    Goster(btnParcaVer, talep == "Bekliyor");
+                    Goster(btnSiparis, talep == "Bekliyor" && durum is Durumlar.Tamirde or Durumlar.ParcaBekliyor);
+                    Goster(btnGeldi, talep == "Sipariş edildi");
+                    break;
+            }
+
+            lblRolBilgi.Text = Oturum.Rol == Rol.Mudur
+                ? "Müdür: yalnız görüntüleme · " + DurumAciklamasi()
+                : $"{fisNo} · {DurumAciklamasi()}" + (Oturum.Rol == Rol.Depo ? " · talep tablosundan seçin" : "") +
+                  (Oturum.Rol == Rol.Teknisyen && !atananBenim ? " · bu kayıt size atanmamış" : "");
+        }
+
+        private static void Goster(Button b, bool etkin)
+        {
+            b.Visible = true;
+            b.Enabled = etkin;
+        }
+
+        private string DurumAciklamasi() => durum switch
+        {
+            Durumlar.KabulEdildi => "ön kontrol bekleniyor",
+            Durumlar.OnKontrol => "teknisyen tamir seçeneklerini hazırlayacak",
+            Durumlar.TeklifBekliyor => "müşteri yanıtı bekleniyor",
+            Durumlar.Tamirde => "tamir sürüyor",
+            Durumlar.ParcaBekliyor => "sipariş edilen parça bekleniyor",
+            Durumlar.SonKontrol => "son kontrol bekleniyor",
+            Durumlar.TeslimeHazir => iadeMi ? "teklif reddedildi, iade için teslime hazır" : "müşteri teslim alacak",
+            _ => "kayıt kapandı"
+        };
+
+        /// <summary>İşlemi çalıştırır, sonra ekranı yeniden yükler; hata olursa gösterir.</summary>
+        private void Calistir(string baslik, Action islem)
+        {
+            try
+            {
+                islem();
+                Gezinti.Yenile();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(FindForm(), ex.Message, baslik, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private bool Onay(string soru, string baslik) =>
+            MessageBox.Show(FindForm(), soru, baslik, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+
+        // ---- Kabul ----
+
+        private void btnOnKontrol_Click(object sender, EventArgs e)
+        {
+            var secilen = new List<string>();
+            int kalan = ServisIslemleri.EnFazlaFoto - fotoSayisi;
+            if (kalan > 0)
+            {
+                var cevap = MessageBox.Show(FindForm(),
+                    $"Ön kontrol fotoğrafı eklemek ister misiniz? (en fazla {kalan} tane daha)",
+                    "Ön kontrolü tamamla", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                if (cevap == DialogResult.Cancel) return;
+                if (cevap == DialogResult.Yes)
+                {
+                    using var dlg = new OpenFileDialog
+                    {
+                        Title = $"Fotoğraf seç (en fazla {kalan})",
+                        Filter = "Resimler|*.jpg;*.jpeg;*.png;*.bmp|Tüm dosyalar|*.*",
+                        Multiselect = true
+                    };
+                    if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
+                    secilen.AddRange(dlg.FileNames.Take(kalan));
+                    if (dlg.FileNames.Length > kalan)
+                        MessageBox.Show(FindForm(), $"En fazla {kalan} fotoğraf eklenebilir; ilk {kalan} tanesi alındı.",
+                                        "Ön kontrolü tamamla", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
+            if (!Onay("Ön kontrol tamamlansın mı? Kayıt teknisyenin işlerine düşecek.", "Ön kontrolü tamamla")) return;
+            Calistir("Ön kontrolü tamamla", () => ServisIslemleri.OnKontroluTamamla(ServisId, secilen));
+        }
+
+        private void btnSonKontrol_Click(object sender, EventArgs e)
+        {
+            if (!Onay("Son test yapıldı mı? Kayıt teslime hazır olacak ve müşteriye bildirim gidecek.", "Son kontrol tamam")) return;
+            Calistir("Son kontrol tamam", () => ServisIslemleri.SonKontrolTamam(ServisId));
+        }
+
+        private void btnTeslim_Click(object sender, EventArgs e)
+        {
+            int id = ServisId;
+            // Teslim ve ödeme ekranı bu kayıtla açılır
+            Gezinti.EkranAc(() => new TeslimOdeme(id), "Teslim ve ödeme");
+        }
+
+        // ---- Teknisyen ----
+
+        private void btnTeklif_Click(object sender, EventArgs e)
+        {
+            using var dlg = new TeklifHazirla(ServisId);
+            if (dlg.ShowDialog(FindForm()) == DialogResult.OK) Gezinti.Yenile();
+        }
+
+        private void btnParcaIste_Click(object sender, EventArgs e)
+        {
+            using var dlg = new ParcaIste(ServisId);
+            if (dlg.ShowDialog(FindForm()) == DialogResult.OK) Gezinti.Yenile();
+        }
+
+        private void btnTamirBitti_Click(object sender, EventArgs e)
+        {
+            long bekleyen = Convert.ToInt64(Veritabani.Deger(
+                "SELECT COUNT(*) FROM ParcaTalepleri WHERE ServisID = @s AND Durum <> 'Verildi'", ("@s", ServisId)));
+            string soru = bekleyen > 0
+                ? $"Bu kayıtta karşılanmamış {bekleyen} parça talebi var. Yine de tamir bitti olarak işaretlensin mi?"
+                : "Tamir bitti olarak işaretlensin mi? Kayıt son kontrole geçecek.";
+            if (!Onay(soru, "Tamir bitti")) return;
+            Calistir("Tamir bitti", () => ServisIslemleri.TamirBitti(ServisId));
+        }
+
+        // ---- Müşteri ----
+
+        private void btnOnayla_Click(object sender, EventArgs e)
+        {
+            if (dgvTeklifler.CurrentRow?.DataBoundItem is not DataRowView satir || satir["Yanıt"].ToString() != "Bekliyor")
+            {
+                MessageBox.Show(FindForm(), "Teklifler tablosundan onaylamak istediğiniz seçeneği seçin.", "Seçeneği onayla",
+                                MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string secenek = satir["Seçenek"].ToString();
+            string tutar = Yardimci.Para(Convert.ToDecimal(satir["Tutar"]));
+            if (!Onay($"{secenek} seçeneği ({satir["Açıklama"]}, {tutar}) onaylansın mı? Diğer seçenekler reddedilecek.",
+                      "Seçeneği onayla")) return;
+            int teklifId = Convert.ToInt32(satir["TeklifID"]);
+            Calistir("Seçeneği onayla", () => ServisIslemleri.SecenegiOnayla(ServisId, teklifId));
+        }
+
+        private void btnReddet_Click(object sender, EventArgs e)
+        {
+            decimal.TryParse(Veritabani.Deger("SELECT Deger FROM Ayarlar WHERE Anahtar = 'IncelemeUcreti'") as string,
+                             System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture,
+                             out decimal inceleme);
+            bool garanti = Convert.ToInt64(Veritabani.Deger("SELECT GarantiKapsaminda FROM ServisKayitlari WHERE ServisID = @s",
+                                                            ("@s", ServisId)) ?? 0L) == 1;
+            string ucret = garanti ? "Garanti kapsamında olduğu için inceleme ücreti alınmaz."
+                                   : $"Teslimde {Yardimci.Para(inceleme)} inceleme ücreti alınır.";
+            if (!Onay($"Tüm seçenekler reddedilecek ve cihaz onarılmadan iade edilecek. {ucret} Devam edilsin mi?", "Reddet")) return;
+            Calistir("Reddet", () => ServisIslemleri.Reddet(ServisId));
+        }
+
+        // ---- Depo ----
+
+        private int? SeciliTalepId() =>
+            dgvTalepler.CurrentRow?.DataBoundItem is DataRowView satir ? Convert.ToInt32(satir["TalepID"]) : null;
+
+        private void btnParcaVer_Click(object sender, EventArgs e)
+        {
+            if (SeciliTalepId() is not int id) return;
+            Calistir("Parçayı ver", () => ServisIslemleri.ParcayiVer(id));
+        }
+
+        private void btnSiparis_Click(object sender, EventArgs e)
+        {
+            if (SeciliTalepId() is not int id) return;
+            string tedarikci = TedarikciSor.Sor(this);
+            if (tedarikci == null) return;
+            Calistir("Sipariş et", () => ServisIslemleri.SiparisEt(id, tedarikci));
+        }
+
+        private void btnGeldi_Click(object sender, EventArgs e)
+        {
+            if (SeciliTalepId() is not int id) return;
+            if (!Onay("Sipariş edilen parça geldi mi? Stoğa girip bu talebe verilecek.", "Geldi")) return;
+            Calistir("Geldi", () => ServisIslemleri.Geldi(id));
+        }
+
+        // ================= Fotoğraflar =================
+
+        private void picFoto_Click(object sender, EventArgs e)
+        {
+            int i = Array.IndexOf(fotoKutulari ?? Array.Empty<PictureBox>(), sender as PictureBox);
+            if (i < 0 || fotolar[i].dosya == null) return;
+            using var dlg = new FotoGoster(fotolar[i].dosya, fotolar[i].aciklama);
+            dlg.ShowDialog(FindForm());
+        }
+
+        private void ResimleriBirak()
+        {
+            picModel.Image?.Dispose();
+            foreach (var k in fotoKutulari ?? Array.Empty<PictureBox>())
+                k.Image?.Dispose();
+        }
+
+        // ================= Tablo yardımcıları =================
+
+        /// <summary>Sütun genişlik oranlarını verir; oranı 0 olan sütun gizlenir.</summary>
+        private static void Sutunlar(DataGridView g, params (string ad, float oran)[] ayar)
+        {
+            foreach (var (ad, oran) in ayar)
+            {
+                var s = g.Columns[ad];
+                if (s == null) continue;
+                if (oran <= 0) { s.Visible = false; continue; }
+                s.FillWeight = oran;
+                s.SortMode = DataGridViewColumnSortMode.NotSortable;
+            }
+        }
+
+        private static bool SatirSec(DataGridView g, string sutun, string deger)
+        {
+            foreach (DataGridViewRow satir in g.Rows)
+            {
+                if (satir.DataBoundItem is DataRowView v && v[sutun].ToString() == deger)
+                {
+                    var hucre = satir.Cells.Cast<DataGridViewCell>().FirstOrDefault(h => h.Visible);
+                    if (hucre != null) g.CurrentCell = hucre;
+                    return true;
+                }
+            }
+            g.ClearSelection();
+            return false;
+        }
+
+        private static string SeciliDeger(DataGridView g, string sutun) =>
+            g.CurrentRow?.DataBoundItem is DataRowView v && v.Row.Table.Columns.Contains(sutun) ? v[sutun].ToString() : null;
+
+        /// <summary>Tutar sütunları "1.800 ₺"; teklif yanıtı ve talep durumu renkli etiket.</summary>
+        private void Tablo_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || sender is not DataGridView g) return;
+            string ad = g.Columns[e.ColumnIndex].Name;
+
+            if (ad == "Tutar" && e.Value != null && e.Value != DBNull.Value)
+            {
+                e.Value = Yardimci.Para(Convert.ToDecimal(e.Value));
+                e.FormattingApplied = true;
+            }
+            else if (ad is "Yanıt" or "Talep")
+            {
+                string benzer = (e.Value as string) switch
+                {
+                    "Bekliyor" => Durumlar.TeklifBekliyor,
+                    "Onaylandı" or "Verildi" => Durumlar.TeslimeHazir,
+                    "Reddedildi" => Durumlar.IadeEdildi,
+                    "Sipariş edildi" => Durumlar.ParcaBekliyor,
+                    _ => null
+                };
+                if (benzer == null) return;
+                var (zemin, yazi) = Tema.DurumRengi(benzer);
+                e.CellStyle.BackColor = zemin;
+                e.CellStyle.ForeColor = yazi;
+                e.CellStyle.SelectionBackColor = zemin;
+                e.CellStyle.SelectionForeColor = yazi;
+                e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            }
+        }
+
+        // ================= Küçük yardımcılar =================
+
+        private static string Metin(object deger) => deger == null || deger == DBNull.Value ? "" : deger.ToString().Trim();
+
+        private static string Bos(string metin, string yerine) => string.IsNullOrWhiteSpace(metin) ? yerine : metin;
+
+        private static DateTime VtTarih(object deger) =>
+            DateTime.TryParseExact(Metin(deger), Veritabani.TarihBicimi, CultureInfo.InvariantCulture, DateTimeStyles.None, out var t)
+                ? t
+                : DateTime.TryParse(Metin(deger), CultureInfo.InvariantCulture, DateTimeStyles.None, out t) ? t : DateTime.MinValue;
+    }
+}
