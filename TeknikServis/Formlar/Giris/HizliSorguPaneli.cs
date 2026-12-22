@@ -65,7 +65,7 @@ namespace TeknikServis.Formlar.Giris
             musteriAdi = "";
             string fis = (fisNo ?? "").Trim().ToUpperInvariant();
             string tel = Yardimci.TelefonRakam(telefon);
-            if (fis.Length == 0 || tel.Length < 10) return null;
+            if (fis.Length == 0 || tel.Length < 8) return null;
 
             var tablo = Veritabani.Tablo(
                 "SELECT s.ServisID, m.AdSoyad, m.Telefon FROM ServisKayitlari s " +

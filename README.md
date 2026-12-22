@@ -13,15 +13,16 @@ C# (.NET 8) ve Windows Forms ile geliştirildi, veritabanı olarak SQLite kullan
 - **Giriş:** Personel girişi, Hızlı sorgu, Üye girişi ve Üye ol. Karta tıklanınca form aynı pencerede sağdan açılan panelde görünür.
 - **Roller:** Kabul ve ön kontrol, Tamir teknisyeni, Depo sorumlusu, Müdür ve Müşteri. Her rolün kendi menüsü ve rengi vardır.
 - **Servis kaydı:** Müşteri, cihaz türü, marka/model, seri no, arıza, aksesuar, görünür hasar, ön kontrol notu ve en çok dört fotoğraf. Kabul fişi yazdırılabilir.
-- **Servis akışı:** Kabul edildi → Ön kontrol → Teklif bekliyor → Parça bekliyor → Tamirde → Son kontrol → Teslime hazır → Teslim edildi. Teklif reddedilirse inceleme ücretiyle iade edilir. Her adımı kimin, ne zaman yaptığı durum geçmişinde görünür.
+- **Servis akışı:** Kabul edildi → Ön kontrol → Teklif bekliyor → Parça bekliyor → Tamirde → Son kontrol → Teslime hazır → Teslim edildi. Teklif reddedilirse inceleme ücretiyle iade edilir. Her adımı kimin, ne zaman yaptığı durum geçmişinde görünür. Son kontrolde de en çok dört fotoğraf eklenir; cihazın geldiği ve teslim edildiği hâli yan yana durur.
 - **Garanti:** Seri numarası garantisi süren cihaz yeni kayıtta sarı uyarıyla gösterilir. Teknisyen kapsamda ya da garanti dışı kararı verir; kapsamdaki iş müşteri onayı beklemeden ücretsiz yapılır. Müdür kararı değiştirebilir.
 - **Teknisyen:** İşlerim ekranı, seçenekli tamir teklifi, tamir sürerken ek teklif, parça isteme, onarılamadı işlemi, iş yükü.
-- **Depo:** Stok, kritik stok uyarısı, parça talepleri ve sipariş.
+- **Depo:** Stok, kritik stok uyarısı, parça talepleri ve sipariş. Depo sorumlusu teknisyen talebi olmadan da stok siparişi verebilir; yoldaki adet stok ekranında görünür.
 - **Kargo:** Kargoyla geliş ve dönüş, firma tarifesi, takip numarası, geri dönen kargonun yeniden gönderilmesi.
 - **Müdür:** Gösterge paneli (aylık kayıt ve ciro, ortalama tamir süresi, teknisyen iş yükü, en çok gelen markalar), tarih aralığına göre raporlar, Excel'e aktarma, personel ve ayarlar.
 - **Müşteri:** Cihazlarım, servis detayı, teklif onaylama ve bildirimler.
 - **Üyelik:** Serviste kaydı olan müşteri fiş numarasıyla üye olur ya da sonradan "Fişimi ekle" der. Fiş no, telefon ve ad soyad tutarsa kayıtlar birleşir, aynı müşteri iki kez kaydedilmez.
 - **Veri:** Eski veritabanı ilk açılışta yeni sürüme geçirilir. Müdür demo verisine sıfırlayabilir ya da yedekten geri yükleyebilir; ikisinden önce de yedek alınır.
+- **Pencere:** Ana pencere son boyutunda ve yerinde açılır, küçük ekrana sığar.
 - **Diğer:** Teslim fişi ve ödeme (nakit, kart, havale), açık/koyu tema, model ve parça görselleri.
 
 ![Ana pencere](gorseller/ekran-02-ana-pencere.png)

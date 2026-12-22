@@ -88,16 +88,19 @@ namespace TeknikServis.Siniflar
                 Visible = false,
                 ForeColor = Tema.Soluk
             };
-            void Yerlestir()
+            void Yerlestir() => et.Bounds = new Rectangle(onizleme.Left, onizleme.Bottom + 2, onizleme.Width, et.Font.Height + 4);
+            // Sayfa kaydırılırken etiket zaten önizlemeyle birlikte kayar; yeniden yerleştirmek her adımda sayfanın yerleşimini baştan hesaplatır
+            void Izle()
             {
-                et.Height = et.Font.Height + 4;
-                et.Width = onizleme.Width;
-                et.Location = new Point(onizleme.Left, onizleme.Bottom + 2);
+                if (!et.Visible) return; // görünürken yerleştirilir
+                var hedef = onizleme.Parent.PointToScreen(new Point(onizleme.Left, onizleme.Bottom + 2));
+                if (et.Width != onizleme.Width || et.PointToScreen(Point.Empty) != hedef) Yerlestir();
             }
             et.Disposed += (_, _) => font.Dispose(); // Label kendisine atanan Font'u serbest bırakmaz
             Yerlestir();
-            onizleme.LocationChanged += (_, _) => Yerlestir();
-            onizleme.SizeChanged += (_, _) => Yerlestir();
+            onizleme.LocationChanged += (_, _) => Izle();
+            onizleme.SizeChanged += (_, _) => Izle();
+            et.VisibleChanged += (_, _) => Izle();
             onizleme.Parent.Controls.Add(et);
             return et;
         }

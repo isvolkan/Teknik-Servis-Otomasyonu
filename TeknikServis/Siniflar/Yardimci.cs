@@ -1,6 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 namespace TeknikServis.Siniflar
 {
@@ -132,14 +133,11 @@ namespace TeknikServis.Siniflar
                     .Max(parca => TextRenderer.MeasureText(parca, yazi ?? stil.Font).Width + stil.Padding.Horizontal);
 
         /// <summary>
-        /// Telefonu karşılaştırmak için yalnız rakamları alır, son 10 haneyi döndürür
-        /// ("0532 111 22 33", "+90 532 1112233" ve "5321112233" aynı sayılır).
+        /// Telefonu karşılaştırmak için yalnız rakamları alır; baştaki 0 ve Türkiye kodu (90, 0090) atılır
+        /// ("0532 111 22 33", "+90 532 1112233" ve "5321112233" aynı sayılır). Başka ülke kodu numaranın parçasıdır.
         /// </summary>
-        public static string TelefonRakam(string telefon)
-        {
-            string rakamlar = new string((telefon ?? "").Where(char.IsDigit).ToArray());
-            return rakamlar.Length > 10 ? rakamlar[^10..] : rakamlar;
-        }
+        public static string TelefonRakam(string telefon) =>
+            Regex.Replace(string.Concat((telefon ?? "").Where(char.IsAsciiDigit)), @"^0*(90)?0*(?=\d{10}$)", "");
 
         /// <summary>Ad soyaddan baş harfleri üretir ("Ayşe Yılmaz" → "AY").</summary>
         public static string BasHarfler(string adSoyad)

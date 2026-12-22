@@ -19,7 +19,8 @@ namespace TeknikServis.Ekranlar
             pnlUst.SizeChanged += (_, _) => SuzgeciYerlestir();
         }
 
-        // Arama kutusu süzgeçlerle düğmelerin arasına sığmıyorsa (dar pencere) alt satıra iner
+        // Arama kutusu süzgeçlerle düğmelerin arasına sığmıyorsa (dar pencere) alt satıra iner;
+        // o genişlikte üst satırda yer kalmadığı için stok siparişi düğmesi de onunla iner
         private void SuzgeciYerlestir()
         {
             int sol = cmbModel.Right + LogicalToDeviceUnits(13);
@@ -28,6 +29,9 @@ namespace TeknikServis.Ekranlar
             int satir = LogicalToDeviceUnits(36);
             if (altSatir) txtAra.SetBounds(lblTur.Left, cmbModel.Top + satir, cmbModel.Right - lblTur.Left, txtAra.Height);
             else txtAra.SetBounds(sol, cmbModel.Top, en, txtAra.Height);
+            btnStokSiparisi.Location = altSatir
+                ? new Point(btnEkle.Right - btnStokSiparisi.Width, btnEkle.Top + satir)
+                : new Point(btnBekleyenTalep.Left - LogicalToDeviceUnits(10) - btnStokSiparisi.Width, btnBekleyenTalep.Top);
             pnlUst.Height = LogicalToDeviceUnits(96) + (altSatir ? satir : 0);
         }
 
@@ -187,6 +191,7 @@ namespace TeknikServis.Ekranlar
             Bitmap yerTutucu = YerTutucuResim(50, 38, Ikon.Kutu);
             yuklenenResimler.Add(yerTutucu);
 
+            var yoldakiler = StokSiparisleri.Yoldakiler();
             int kritikSayisi = 0, gorunen = 0;
             foreach (DataRow r in dt.Rows)
             {
@@ -204,7 +209,7 @@ namespace TeknikServis.Ekranlar
 
                 int idx = dgvStok.Rows.Add(
                     resim ?? yerTutucu,
-                    r["ParcaAdi"].ToString(),
+                    r["ParcaAdi"] + (yoldakiler.TryGetValue(id, out int yolda) ? $"\n{yolda} adet yolda" : ""),
                     r["TurAdi"].ToString(),
                     r["UyumluModel"].ToString(),
                     stok,
@@ -220,6 +225,7 @@ namespace TeknikServis.Ekranlar
             lblOzet.Text = kritikSayisi > 0
                 ? $"{gorunen} parça · {kritikSayisi} parça kritik seviyede"
                 : $"{gorunen} parça · tüm stoklar yeterli";
+            SiparisDugmesiniGuncelle();
         }
 
         private void ResimleriTemizle()
@@ -276,6 +282,20 @@ namespace TeknikServis.Ekranlar
             using var frm = new ParcaDuzenle(bilgi.ParcaId);
             if (frm.ShowDialog(this) == DialogResult.OK)
                 ListeyiYukle();
+        }
+
+        private void dgvStok_SelectionChanged(object sender, EventArgs e) => SiparisDugmesiniGuncelle();
+
+        // SelectionChanged anında CurrentRow eski satırı gösterir
+        private void SiparisDugmesiniGuncelle() => btnStokSiparisi.Enabled = dgvStok.SelectedRows.Count > 0;
+
+        private void btnStokSiparisi_Click(object sender, EventArgs e)
+        {
+            if (dgvStok.SelectedRows.Count == 0 || dgvStok.SelectedRows[0].Tag is not SatirBilgi bilgi) return;
+            using var frm = new StokSiparisi(bilgi.ParcaId);
+            if (frm.ShowDialog(this) != DialogResult.OK) return;
+            ListeyiYukle();
+            Yardimci.SatirSec(dgvStok, tag => (tag as SatirBilgi)?.ParcaId == bilgi.ParcaId);
         }
 
         private void btnBekleyenTalep_Click(object sender, EventArgs e)

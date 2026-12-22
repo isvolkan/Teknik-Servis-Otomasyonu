@@ -15,6 +15,7 @@ namespace TeknikServis.Siniflar
         private static DateTime bugun;
         private static double adimSaat; // Akis'ta iki durum arası süre
         private static int geciciNo;
+        private const int EnCokFoto = 4; // ekranlarda kabul fotoğrafı için dört kutu var
 
         /// <summary>Şeması kurulmuş boş veritabanını tek transaction'da doldurur; görselleri verilen klasöre yazar.</summary>
         internal static void Yukle(SqliteConnection hedef, string gorselKlasoru)
@@ -218,11 +219,17 @@ namespace TeknikServis.Siniflar
             Odeme(s10, 850, "Nakit", t10, serkan);
             Teslim(s10, t10, 850, garanti: true);
 
-            // ---- Ön kontrol fotoğrafları (yer tutucu resimler Fotograflar/ klasörüne çizilir) ----
-            Foto(s1, "ornek_kontrol_1_1.png", "Ön yüz: kırık ekran", Color.SteelBlue);
-            Foto(s1, "ornek_kontrol_1_2.png", "Arka yüz", Color.SlateGray);
-            Foto(s3, "ornek_kontrol_3_1.png", "Kasa köşesindeki ezik", Color.DarkOrange);
-            Foto(s7, "ornek_kontrol_7_1.png", "Cihazın geliş hâli", Color.SeaGreen);
+            // ---- Ön kontrol fotoğrafları (DemoFotograflari/<ad> varsa oradan, yoksa çizilen yer tutucular) ----
+            Fotolar(s1, "iphone13-ekran-kirik", ("Ön yüz: kırık ekran", Color.SteelBlue), ("Arka yüz", Color.SlateGray));
+            Fotolar(s2, "ideapad-klavye");
+            Fotolar(s3, "s26-goruntu-yok", ("Kasa köşesindeki ezik", Color.DarkOrange));
+            Fotolar(s4, "qn90b-goruntu-yok");
+            Fotolar(s5, "pavilion-acilmiyor");
+            Fotolar(s6, "ipad-dokunmatik");
+            Fotolar(s7, "airfryer-isitmiyor", ("Cihazın geliş hâli", Color.SeaGreen));
+            Fotolar(s8, "oled-karanlik-serit");
+            Fotolar(s9, "redmi-sarj-olmuyor");
+            Fotolar(s10, "dyson-cekis");
 
             // ---- Diğer açık kayıtlar ----
             // Teklif bekliyor — üç seçenekli
@@ -269,6 +276,12 @@ namespace TeknikServis.Siniflar
             Teklif(a5, "A", "Orijinal ekran değişimi (parça + işçilik)", 4500, "Onaylandı", 5);
             Ucret(a5, 4500);
             Talep(a5, pIp13Ekran, 1, can, "Sipariş edildi", "Teknoparça Dağıtım", 4, null);
+
+            Fotolar(a1, "pavilion-mavi-ekran");
+            Fotolar(a2, "ipad-cam-catlak");
+            Fotolar(a3, "iphone13-batarya");
+            Fotolar(a4, "vivobook-yavas");
+            Fotolar(a5, "iphone13-yesil-cizgi");
 
             GecmisKayitlar(serkan, berk, can, kisi, digerleri, new Is[]
             {
@@ -517,23 +530,41 @@ namespace TeknikServis.Siniflar
             Ekle("INSERT INTO Bildirimler (ServisID, Mesaj, Okundu, Tarih) VALUES (@s, @m, @o, @t)",
                  ("@s", servis), ("@m", mesaj), ("@o", okundu ? 1 : 0), ("@t", Gun(gunOnce)));
 
-        /// <summary>Fotoğraf satırı ekler; dosya yoksa üzerinde açıklama yazan basit bir resim üretir.</summary>
-        private static void Foto(long servis, string dosya, string aciklama, Color renk)
+        /// <summary>Kaydın gerçek fotoğraflarını ekler; hiçbiri yoksa verilen yer tutucuları çizer.</summary>
+        private static void Fotolar(long servis, string kayitAdi, params (string aciklama, Color renk)[] cizimler)
         {
-            string yol = Path.Combine(fotoKlasoru, dosya);
-            if (!File.Exists(yol))
+            int no = 0;
+            foreach (var (kaynak, aciklama) in DemoFotograflari.Listele(kayitAdi))
             {
-                using var resim = new Bitmap(640, 480);
-                using var g = Graphics.FromImage(resim);
-                g.Clear(renk);
-                using var yazi = new Font("Segoe UI", 28F, FontStyle.Bold);
-                TextRenderer.DrawText(g, aciklama, yazi, new Rectangle(0, 0, 640, 480), Color.White,
-                                      TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
-                resim.Save(yol, System.Drawing.Imaging.ImageFormat.Png);
+                if (FotoKabul.Hata(kaynak) != null) continue; // bozuk resim örnek verinin kurulmasını engellemesin
+                string dosya = $"ornek_kontrol_{servis}_{no + 1}{Path.GetExtension(kaynak).ToLowerInvariant()}";
+                FotoKabul.Kopyala(kaynak, Path.Combine(fotoKlasoru, dosya));
+                FotoSatiri(servis, dosya, aciklama);
+                if (++no == EnCokFoto) break;
             }
+            if (no > 0) return;
+            foreach (var (aciklama, renk) in cizimler)
+            {
+                string dosya = $"ornek_kontrol_{servis}_{++no}.png";
+                YerTutucuCiz(Path.Combine(fotoKlasoru, dosya), aciklama, renk);
+                FotoSatiri(servis, dosya, aciklama);
+            }
+        }
+
+        private static void YerTutucuCiz(string yol, string aciklama, Color renk)
+        {
+            using var resim = new Bitmap(640, 480);
+            using var g = Graphics.FromImage(resim);
+            g.Clear(renk);
+            using var yazi = new Font("Segoe UI", 28F, FontStyle.Bold);
+            TextRenderer.DrawText(g, aciklama, yazi, new Rectangle(0, 0, 640, 480), Color.White,
+                                  TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+            resim.Save(yol, System.Drawing.Imaging.ImageFormat.Png);
+        }
+
+        private static void FotoSatiri(long servis, string dosya, string aciklama) =>
             Ekle("INSERT INTO ServisFotograflari (ServisID, FotoDosya, Aciklama) VALUES (@s, @f, @a)",
                  ("@s", servis), ("@f", dosya), ("@a", aciklama));
-        }
 
         private static void Ucret(long servis, decimal ucret) =>
             Ekle("UPDATE ServisKayitlari SET Ucret = @u WHERE ServisID = @s", ("@u", ucret), ("@s", servis));

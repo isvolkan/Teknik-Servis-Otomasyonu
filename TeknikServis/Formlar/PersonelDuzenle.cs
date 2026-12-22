@@ -7,7 +7,7 @@ namespace TeknikServis.Formlar
     public partial class PersonelDuzenle : Form
     {
         private readonly int? duzenlenenId;
-        private string eskiAd, eskiKullanici;
+        private string eskiAd, eskiKullanici, eskiTelefon;
         private string eskiFoto;     // kayıtlı dosya adı
         private string yeniFotoYolu; // seçilen, henüz kopyalanmamış dosya
         private Image onizleme;
@@ -50,7 +50,7 @@ namespace TeknikServis.Formlar
                 txtAd.Text = eskiAd = (string)r["AdSoyad"];
                 txtKullanici.Text = eskiKullanici = (string)r["KullaniciAdi"];
                 cmbRol.SelectedIndex = (int)Enum.Parse<Rol>((string)r["Rol"]);
-                txtTelefon.Text = r["Telefon"] as string ?? "";
+                txtTelefon.Text = eskiTelefon = r["Telefon"] as string ?? "";
                 eskiFoto = r["FotoDosya"] as string;
                 onizleme = MudurFoto.Yukle(eskiFoto);
                 // Müdür kendi rolünü değiştirip yetkisiz kalmasın
@@ -111,7 +111,7 @@ namespace TeknikServis.Formlar
             bool sifreYazilacak = duzenlenenId == null || chkSifirla.Checked;
 
             if (ad.Length == 0 || kullanici.Length == 0) { Uyar("Ad soyad ve kullanıcı adı boş olamaz."); return; }
-            string girdiHatasi = GirdiDenetimi.AdHatasi(ad, eskiAd) ?? GirdiDenetimi.TelefonHatasi(telefon)
+            string girdiHatasi = GirdiDenetimi.AdHatasi(ad, eskiAd) ?? GirdiDenetimi.TelefonHatasi(telefon, eskiTelefon)
                 ?? GirdiDenetimi.UzunlukHatasi("Kullanıcı adı", kullanici, GirdiDenetimi.AdSiniri, eskiKullanici)
                 ?? (sifreYazilacak ? GirdiDenetimi.SifreHatasi(txtSifre.Text) : null);
             if (girdiHatasi != null) { Uyar(girdiHatasi); return; }

@@ -4,13 +4,14 @@ using static TeknikServis.Siniflar.DepoMusteriYardimci;
 
 namespace TeknikServis.Ekranlar
 {
-    /// <summary>Profilim ekranı (tüm personel rolleri ve üye müşteri): fotoğraf, bilgiler, şifre ve tema.</summary>
+    /// <summary>Profilim ekranı (tüm personel rolleri ve üye müşteri): fotoğraf, bilgiler, şifre ve tema.
+    /// Personel yalnız fotoğrafını ve temasını değiştirir; adı, telefonu ve şifreyi müdür Personel ekranından değiştirir.</summary>
     public partial class Profilim : UserControl
     {
         private string fotoDosya;
         private DataRow acilis;     // hesabın ekran açılırken okunan satırı
         private Alan[] ilkAlanlar;
-        private string kayitliAd;
+        private string kayitliAd, kayitliTelefon;
         private bool yukleniyor;
 
         public Profilim()
@@ -26,8 +27,21 @@ namespace TeknikServis.Ekranlar
             lblAvatarBuyuk.BackColor = Tema.Vurgu;
             lblAvatarBuyuk.ForeColor = Color.White;
 
+            if (Oturum.PersonelMi) PersonelIcinKilitle();
             ProfiliYukle();
             yukleniyor = false;
+        }
+
+        private void PersonelIcinKilitle()
+        {
+            lblBilgilerBaslik.Text = Oturum.Rol == Rol.Mudur
+                ? "Bilgilerim (Personel ekranından değiştirilir)"
+                : "Bilgilerim (değişiklik için müdüre başvurun)";
+            lblKullaniciAdi.Text = "Kullanıcı adı";
+            txtAdSoyad.ReadOnly = txtTelefon.ReadOnly = true;
+            txtAdSoyad.TabStop = txtTelefon.TabStop = false;
+            pnlSifre.Visible = false;
+            pnlTema.Top = pnlSifre.Top; // şifre kartının yeri boş kalmasın
         }
 
         private void ProfiliYukle()
@@ -43,7 +57,7 @@ namespace TeknikServis.Ekranlar
             string ad = r["AdSoyad"]?.ToString() ?? Oturum.Ad;
             txtAdSoyad.Text = kayitliAd = ad;
             txtKullaniciAdi.Text = r["KullaniciAdi"]?.ToString() ?? "";
-            txtTelefon.Text = r["Telefon"]?.ToString() ?? "";
+            txtTelefon.Text = kayitliTelefon = r["Telefon"]?.ToString() ?? "";
             fotoDosya = r["FotoDosya"] == DBNull.Value ? null : r["FotoDosya"].ToString();
             bool koyu = Convert.ToInt32(r["TemaKoyu"]) == 1;
 
@@ -57,14 +71,11 @@ namespace TeknikServis.Ekranlar
         }
 
         // Tema burada yok: seçildiği anda kaydedilir
-        private Alan[] Alanlar() => new Alan[]
+        private Alan[] Alanlar() => Oturum.PersonelMi ? new Alan[] { new("FotoDosya", "Fotoğraf", fotoDosya, true) } : new Alan[]
         {
             new("AdSoyad", "Ad soyad", GirdiDenetimi.Temizle(txtAdSoyad.Text)), new("Telefon", "Telefon", GirdiDenetimi.Temizle(txtTelefon.Text)),
             new("FotoDosya", "Fotoğraf", fotoDosya, true)
         };
-
-        private static (string tablo, string idSutun) HesapTablosu() =>
-            Oturum.PersonelMi ? ("Kullanicilar", "KullaniciID") : ("Musteriler", "MusteriID");
 
         private void AvatariGuncelle(string adSoyad)
         {
@@ -139,6 +150,13 @@ namespace TeknikServis.Ekranlar
 
         private void btnKaydet_Click(object sender, EventArgs e)
         {
+            if (Oturum.PersonelMi)
+            {
+                if (Yaz("Kullanicilar", "KullaniciID", Yazma.Degisen(ilkAlanlar, Alanlar(), acilis)))
+                    MesajGoster("Profil fotoğrafınız kaydedildi.", hata: false);
+                return;
+            }
+
             string ad = GirdiDenetimi.Temizle(txtAdSoyad.Text);
             string tel = GirdiDenetimi.Temizle(txtTelefon.Text);
             if (GirdiDenetimi.AdHatasi(ad, kayitliAd) is { } adHatasi)
@@ -147,7 +165,7 @@ namespace TeknikServis.Ekranlar
                 txtAdSoyad.Focus();
                 return;
             }
-            if (GirdiDenetimi.TelefonHatasi(tel) is { } telefonHatasi)
+            if (GirdiDenetimi.TelefonHatasi(tel, kayitliTelefon) is { } telefonHatasi)
             {
                 MesajGoster(telefonHatasi, hata: true);
                 txtTelefon.Focus();
@@ -159,13 +177,12 @@ namespace TeknikServis.Ekranlar
             string yeni = txtYeniSifre.Text;
             string yeni2 = txtYeniSifre2.Text;
             bool sifreDegisiyor = eski.Length > 0 || yeni.Length > 0 || yeni2.Length > 0;
-            var (tablo, idSutun) = HesapTablosu();
             var degisen = Yazma.Degisen(ilkAlanlar, Alanlar(), acilis);
 
             if (sifreDegisiyor)
             {
                 // Eski şifre, pencere açıldığındaki değil şu anki kayda göre doğrulanır
-                string kayitliHash = Veritabani.Deger($"SELECT SifreHash FROM {tablo} WHERE {idSutun} = @id", ("@id", Oturum.Id)) as string ?? "";
+                string kayitliHash = Veritabani.Deger("SELECT SifreHash FROM Musteriler WHERE MusteriID = @id", ("@id", Oturum.Id)) as string ?? "";
                 if (!Guvenlik.Dogrula(eski, kayitliHash))
                 {
                     MesajGoster("Eski şifre doğru değil.", hata: true);
@@ -187,6 +204,20 @@ namespace TeknikServis.Ekranlar
                 degisen = degisen.Append(new Alan("SifreHash", "Şifre", Guvenlik.Ozet(yeni), true) { Eski = kayitliHash }).ToArray();
             }
 
+            if (!Yaz("Musteriler", "MusteriID", degisen)) return;
+            kayitliAd = ad;
+            kayitliTelefon = tel;
+            lblAdGorunen.Text = ad;
+            AvatariGuncelle(ad);
+            txtEskiSifre.Clear();
+            txtYeniSifre.Clear();
+            txtYeniSifre2.Clear();
+
+            MesajGoster("Profil bilgileriniz kaydedildi.", hata: false);
+        }
+
+        private bool Yaz(string tablo, string idSutun, Alan[] degisen)
+        {
             try
             {
                 Yazma.Guncelle(tablo, idSutun, Oturum.Id, degisen);
@@ -194,21 +225,14 @@ namespace TeknikServis.Ekranlar
             catch (InvalidOperationException hata)
             {
                 MessageBox.Show(this, HataBildirimi.Cevir(hata), "Profilim", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                return false;
             }
 
             foreach (var alan in degisen.Where(a => acilis.Table.Columns.Contains(a.Sutun)))
                 acilis[alan.Sutun] = alan.Deger ?? DBNull.Value;
             ilkAlanlar = Alanlar();
-            kayitliAd = ad;
-            lblAdGorunen.Text = ad;
-            AvatariGuncelle(ad);
             Gezinti.UstBilgiyiYenile();
-            txtEskiSifre.Clear();
-            txtYeniSifre.Clear();
-            txtYeniSifre2.Clear();
-
-            MesajGoster("Profil bilgileriniz kaydedildi.", hata: false);
+            return true;
         }
 
         private void MesajGoster(string metin, bool hata)

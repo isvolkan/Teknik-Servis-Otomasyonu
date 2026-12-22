@@ -104,6 +104,7 @@
             lblHata.Location = new Point(30, 310);
             lblHata.Name = "lblHata";
             lblHata.AutoSize = true;
+            lblHata.MaximumSize = new Size(360, 0);
             lblHata.Tag = "hata";
             lblHata.Text = "";
             //

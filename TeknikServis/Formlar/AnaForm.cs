@@ -36,6 +36,7 @@ namespace TeknikServis.Formlar
             InitializeComponent();
             Icon = simge;
             rozetZamanlayici.Tick += (_, _) => RozetiYenile();
+            CizimiDurdur.IlkGosterimiBirlestir(this);
             Disposed += (_, _) => { simge.Dispose(); rozetZamanlayici.Dispose(); };
         }
 
@@ -146,11 +147,32 @@ namespace TeknikServis.Formlar
             var oge = menuDugmeleri[dugme];
             seciliDugme = dugme;
             Goster(oge.Olustur(), oge.Baslik, oge.Olustur);
-            MenuSeciminiBoya();
         }
 
         /// <summary>Ekranı içerik paneline koyar, öncekini kapatır. Dışarıdan Gezinti ile çağrılır.</summary>
         internal void Goster(UserControl ekran, string baslik, Func<UserControl> yenidenOlustur)
+        {
+            // Yeni ekran kurulurken çizilmez: eski ekranın parçaları, yarım kutular ve kaydırma çubuğu görünüp kaymasın
+            using (new CizimiDurdur(pnlIcerik))
+                IcerigiDegistir(ekran);
+
+            ekranOlustur = yenidenOlustur;
+            lblEkranBaslik.Text = baslik;
+
+            // Menü dışından (ör. detaydaki "Teslim et") açılan ekranın menüde karşılığı varsa vurgu ona geçer
+            var karsilik = menuDugmeleri.FirstOrDefault(m => m.Value.Baslik == baslik).Key;
+            if (karsilik != null) seciliDugme = karsilik;
+            MenuSeciminiBoya();
+
+            // Başlık ve menü vurgusu içerikle aynı anda değişsin
+            pnlUst.Update();
+            flpMenu.Update();
+
+            // Odağı taşıyan kontrol eski sayfayla gittiyse klavye boşta kalmasın
+            if (ActiveForm == this && !ContainsFocus) seciliDugme?.Focus();
+        }
+
+        private void IcerigiDegistir(UserControl ekran)
         {
             var eskiler = pnlIcerik.Controls.Cast<Control>().Where(k => k != ekran).ToList();
 
@@ -165,17 +187,7 @@ namespace TeknikServis.Formlar
                 else eski.Dispose();
             }
 
-            ekranOlustur = yenidenOlustur;
-            lblEkranBaslik.Text = baslik;
             Tema.Uygula(ekran);
-
-            // Menü dışından (ör. detaydaki "Teslim et") açılan ekranın menüde karşılığı varsa vurgu ona geçer
-            var karsilik = menuDugmeleri.FirstOrDefault(m => m.Value.Baslik == baslik).Key;
-            if (karsilik != null && karsilik != seciliDugme)
-            {
-                seciliDugme = karsilik;
-                MenuSeciminiBoya();
-            }
         }
 
         /// <summary>Açık ekranı aynı başlıkla yeniden oluşturur.</summary>

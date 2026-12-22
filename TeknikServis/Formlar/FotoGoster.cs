@@ -13,8 +13,12 @@ namespace TeknikServis.Formlar
         public FotoGoster(string dosya, string aciklama) : this()
         {
             Tema.Uygula(this);
-            if (Veritabani.Deger("SELECT 1 FROM ServisFotograflari WHERE FotoDosya = @d AND Tur = 'Teknisyen'", ("@d", dosya)) != null)
-                Text = "Teknisyen fotoğrafı";
+            Text = Veritabani.Deger("SELECT Tur FROM ServisFotograflari WHERE FotoDosya = @d", ("@d", dosya)) switch
+            {
+                FotoTuru.Teknisyen => "Teknisyen fotoğrafı",
+                FotoTuru.SonKontrol => "Son kontrol fotoğrafı",
+                _ => Text
+            };
             lblAciklama.Text = string.IsNullOrWhiteSpace(aciklama) ? dosya : aciklama;
             picFoto.Image = ServisResimleri.Yukle(dosya)
                             ?? ServisResimleri.YerTutucu(640, 480, Ikon.Cihaz, "Fotoğraf bulunamadı");

@@ -21,6 +21,7 @@ namespace TeknikServis.Ekranlar
             pnlUst = new Panel();
             lblAltBaslik = new Label();
             btnBekleyenTalep = new Button();
+            btnStokSiparisi = new Button();
             lblTur = new Label();
             cmbTur = new ComboBox();
             lblModel = new Label();
@@ -49,6 +50,7 @@ namespace TeknikServis.Ekranlar
             pnlUst.Controls.Add(lblModel);
             pnlUst.Controls.Add(cmbTur);
             pnlUst.Controls.Add(lblTur);
+            pnlUst.Controls.Add(btnStokSiparisi);
             pnlUst.Controls.Add(btnBekleyenTalep);
             pnlUst.Controls.Add(lblAltBaslik);
             pnlUst.Dock = DockStyle.Top;
@@ -77,6 +79,18 @@ namespace TeknikServis.Ekranlar
             btnBekleyenTalep.Tag = "sabit";
             btnBekleyenTalep.Text = "Bekleyen talep: 0";
             btnBekleyenTalep.Click += btnBekleyenTalep_Click;
+            //
+            // btnStokSiparisi
+            //
+            btnStokSiparisi.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnStokSiparisi.Cursor = Cursors.Hand;
+            btnStokSiparisi.Enabled = false;
+            btnStokSiparisi.Location = new Point(624, 10);
+            btnStokSiparisi.Name = "btnStokSiparisi";
+            btnStokSiparisi.Size = new Size(160, 30);
+            btnStokSiparisi.TabIndex = 6;
+            btnStokSiparisi.Text = "Stok siparişi ver";
+            btnStokSiparisi.Click += btnStokSiparisi_Click;
             //
             // lblTur
             //
@@ -162,9 +176,10 @@ namespace TeknikServis.Ekranlar
             dgvStok.Name = "dgvStok";
             dgvStok.RowTemplate.Height = 46;
             dgvStok.Size = new Size(968, 540);
-            dgvStok.TabIndex = 6;
+            dgvStok.TabIndex = 7;
             dgvStok.CellDoubleClick += dgvStok_CellDoubleClick;
             dgvStok.CellFormatting += dgvStok_CellFormatting;
+            dgvStok.SelectionChanged += dgvStok_SelectionChanged;
             //
             // pnlAlt
             //
@@ -229,6 +244,7 @@ namespace TeknikServis.Ekranlar
         private Panel pnlUst;
         private Label lblAltBaslik;
         private Button btnBekleyenTalep;
+        private Button btnStokSiparisi;
         private Label lblTur;
         private ComboBox cmbTur;
         private Label lblModel;

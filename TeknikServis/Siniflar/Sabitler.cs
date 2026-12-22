@@ -75,4 +75,14 @@ namespace TeknikServis.Siniflar
 
         public static readonly string[] Hepsi = { Bekliyor, Verildi, SiparisEdildi, TedarikEdilemiyor, Sokuldu, Iptal };
     }
+
+    /// <summary>StokSiparisleri.Durum (Surum7).</summary>
+    public static class StokSiparisDurumu
+    {
+        public const string SiparisEdildi = "Sipariş edildi";
+        public const string Geldi = "Geldi";
+        public const string Iptal = "İptal";
+
+        public static readonly string[] Hepsi = { SiparisEdildi, Geldi, Iptal };
+    }
 }

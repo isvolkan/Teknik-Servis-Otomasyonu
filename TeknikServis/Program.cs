@@ -32,6 +32,7 @@ namespace TeknikServis
                 Environment.Exit(1);
             };
             ApplicationConfiguration.Initialize();
+            Application.AddMessageFilter(new TekerlekSuzgeci());
 
             using (var acilis = new Acilis())
             {
@@ -51,6 +52,7 @@ namespace TeknikServis
                 }
 
                 using var ana = new AnaForm();
+                PencereYeri.Uygula(ana);
                 ana.ShowDialog();
                 if (!ana.CikisYapildi)
                     break;

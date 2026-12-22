@@ -5,7 +5,7 @@ using static TeknikServis.Siniflar.DepoMusteriYardimci;
 
 namespace TeknikServis.Ekranlar
 {
-    /// <summary>Siparişler ekranı (Depo): tedarikçiden beklenen parçalar ve geldi işaretleme.</summary>
+    /// <summary>Siparişler ekranı (Depo): tedarikçiden beklenen parçalar (teknisyen talepleri ve stok siparişleri) ve geldi işaretleme.</summary>
     public partial class Siparisler : UserControl
     {
         public Siparisler()
@@ -45,8 +45,8 @@ namespace TeknikServis.Ekranlar
             dgvSiparisler.Columns["Tedarikci"].Tag = "serbest"; // sığmazsa önce tedarikçi kısılır, cihaz ve parça adı okunur kalır
         }
 
-        // islenen: az önce işlem yapılan talep; yalnız o (hâlâ listedeyse) seçilir. null: ilk satır
-        private void ListeyiYukle(int? islenen = null)
+        // islenen: az önce işlem yapılan satırın Tag'ini tanır; yalnız o (hâlâ listedeyse) seçilir. null: ilk satır
+        private void ListeyiYukle(Func<object, bool> islenen = null)
         {
             dgvSiparisler.Rows.Clear();
             var notlar = ServisIslemleri.NotEtiketleri();
@@ -65,6 +65,7 @@ namespace TeknikServis.Ekranlar
                 "WHERE t.Durum = 'Sipariş edildi' " +
                 "ORDER BY t.TalepTarihi ASC");
 
+            var satirlar = new List<(string Tarih, object[] Hucreler, object Tag)>();
             foreach (DataRow r in dt.Rows)
             {
                 int talepId = Convert.ToInt32(r["TalepID"]);
@@ -73,7 +74,7 @@ namespace TeknikServis.Ekranlar
                 bool stoga = ServisIslemleri.SiparisStogaGider(servisId);
                 string not = notlar.GetValueOrDefault(servisId, "");
 
-                int idx = dgvSiparisler.Rows.Add(
+                satirlar.Add((r["TalepTarihi"].ToString(), new object[] {
                     r["FisNo"].ToString(),
                     r["Cihaz"].ToString(),
                     parcaAdi,
@@ -83,29 +84,48 @@ namespace TeknikServis.Ekranlar
                     GunFarkiMetni(r["TalepTarihi"]),
                     r["TalepEden"].ToString(),
                     !stoga ? not : "iş kapandı, stoğa girer" + (not == "" ? "" : "\n" + not)
-                );
-                dgvSiparisler.Rows[idx].Tag = new SiparisSatir(talepId, servisId, parcaAdi, stoga);
+                }, new SiparisSatir(talepId, servisId, parcaAdi, stoga)));
             }
+            foreach (DataRow r in StokSiparisleri.Aciklar().Rows)
+                satirlar.Add((r["SiparisTarihi"].ToString(), new object[] {
+                    "Stok için",
+                    r["Cihaz"].ToString(),
+                    r["ParcaAdi"].ToString(),
+                    Convert.ToInt32(r["Adet"]),
+                    r["Tedarikci"].ToString(),
+                    TarihMetni(r["SiparisTarihi"]),
+                    GunFarkiMetni(r["SiparisTarihi"]),
+                    "—",
+                    ""
+                }, new StokSatir(Convert.ToInt32(r["SiparisID"]), r["ParcaAdi"].ToString())));
+
+            // OrderBy eşit tarihte sırayı korur
+            foreach (var (_, hucreler, tag) in satirlar.OrderBy(s => s.Tarih, StringComparer.Ordinal))
+                dgvSiparisler.Rows[dgvSiparisler.Rows.Add(hucreler)].Tag = tag;
 
             Yardimci.SutunlariYerlestir(dgvSiparisler, "Sure");
-            if (islenen != null) Yardimci.SatirSec(dgvSiparisler, tag => (tag as SiparisSatir)?.TalepId == islenen);
+            if (islenen != null) Yardimci.SatirSec(dgvSiparisler, islenen);
 
-            lblOzet.Text = dt.Rows.Count == 0
+            lblOzet.Text = satirlar.Count == 0
                 ? "Bekleyen parça siparişi yok"
-                : $"{dt.Rows.Count} açık sipariş · çift tık: Servis Detayı";
+                : $"{satirlar.Count} açık sipariş · çift tık: Servis Detayı";
 
             ButonlariGuncelle();
         }
 
+        // Vurgulu satır: SelectionChanged anında ve sıralamadan sonra CurrentRow başka satırı gösterebilir
+        private object SeciliTag => dgvSiparisler.SelectedRows.Count > 0 ? dgvSiparisler.SelectedRows[0].Tag : null;
+
         private void ButonlariGuncelle()
         {
-            // SelectionChanged anında CurrentRow eski satırı gösterir
-            var satir = dgvSiparisler.SelectedRows.Count > 0 ? dgvSiparisler.SelectedRows[0].Tag as SiparisSatir : null;
+            var satir = SeciliTag;
             bool secili = satir != null;
-            btnDetay.Enabled = secili;
+            btnDetay.Enabled = satir is SiparisSatir; // stok siparişinin servis kaydı yoktur
             btnGeldi.Enabled = secili;
             btnTedarikYok.Enabled = secili;
-            lblBilgi.Text = satir is { Stoga: true }
+            lblBilgi.Text = satir is StokSatir
+                ? "'Geldi' seçildiğinde parça stoğa girer. Bu sipariş stok için verildi; bağlı bir servis kaydı yok."
+                : satir is SiparisSatir { Stoga: true }
                 ? "'Geldi' seçildiğinde parça stokta kalır; bu işin tamiri sürmediği için servis kaydı değişmez."
                 : "'Geldi' seçildiğinde parça stoğa girer, talep Verildi olur ve servis kaydı Tamirde durumuna geçer.";
         }
@@ -114,7 +134,13 @@ namespace TeknikServis.Ekranlar
 
         private void btnGeldi_Click(object sender, EventArgs e)
         {
-            if (dgvSiparisler.CurrentRow?.Tag is not SiparisSatir satir) return;
+            if (SeciliTag is StokSatir stok)
+            {
+                StokSiparisiniKapat(stok, $"'{stok.ParcaAdi}' geldi olarak işaretlensin mi?\n\nParça stoğa eklenecek.", "Sipariş geldi onayı",
+                                    StokSiparisleri.Geldi, $"'{stok.ParcaAdi}' geldi ve stoğa alındı.");
+                return;
+            }
+            if (SeciliTag is not SiparisSatir satir) return;
 
             bool stoga = ServisIslemleri.SiparisStogaGider(satir.ServisId);
             var onay = MessageBox.Show(
@@ -136,23 +162,45 @@ namespace TeknikServis.Ekranlar
             {
                 MessageBox.Show(HataBildirimi.Cevir(ex), "İşlem yapılamadı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-            ListeyiYukle(satir.TalepId);
+            ListeyiYukle(tag => (tag as SiparisSatir)?.TalepId == satir.TalepId);
             if (sonuc != null) lblBilgi.Text = sonuc; // liste yenilenince alt bilgi seçili satıra döner
         }
 
         private void btnTedarikYok_Click(object sender, EventArgs e)
         {
-            if (dgvSiparisler.CurrentRow?.Tag is not SiparisSatir satir) return;
+            if (SeciliTag is StokSatir stok)
+            {
+                StokSiparisiniKapat(stok, $"'{stok.ParcaAdi}'\n\nBu stok siparişi iptal edilsin mi?", "Stok siparişi iptali",
+                                    StokSiparisleri.IptalEt, $"'{stok.ParcaAdi}' stok siparişi iptal edildi.");
+                return;
+            }
+            if (SeciliTag is not SiparisSatir satir) return;
             if (!DepoMusteriYardimci.TedarikYokOnayi(FindForm(), satir.TalepId)) return;
             if (!GerekceSor.Sor(FindForm(), "Tedarik edilemiyor", $"{satir.ParcaAdi}: sipariş kapanır, teknisyene not gider.",
                                 g => ServisIslemleri.TedarikEdilemiyor(satir.TalepId, g))) return;
-            ListeyiYukle(satir.TalepId);
+            ListeyiYukle(tag => (tag as SiparisSatir)?.TalepId == satir.TalepId);
             lblBilgi.Text = $"'{satir.ParcaAdi}' siparişi kapatıldı, teknisyene not yazıldı.";
+        }
+
+        private void StokSiparisiniKapat(StokSatir satir, string soru, string baslik, Action<int> islem, string sonuc)
+        {
+            if (MessageBox.Show(soru, baslik, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try
+            {
+                islem(satir.SiparisId);
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(HataBildirimi.Cevir(ex), "İşlem yapılamadı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                sonuc = null;
+            }
+            ListeyiYukle(tag => (tag as StokSatir)?.SiparisId == satir.SiparisId);
+            if (sonuc != null) lblBilgi.Text = sonuc;
         }
 
         private void btnDetay_Click(object sender, EventArgs e)
         {
-            if (dgvSiparisler.CurrentRow?.Tag is SiparisSatir satir)
+            if (SeciliTag is SiparisSatir satir)
                 Gezinti.ServisDetayiAc(satir.ServisId);
         }
 
@@ -163,5 +211,6 @@ namespace TeknikServis.Ekranlar
         }
 
         private sealed record SiparisSatir(int TalepId, int ServisId, string ParcaAdi, bool Stoga);
+        private sealed record StokSatir(int SiparisId, string ParcaAdi);
     }
 }

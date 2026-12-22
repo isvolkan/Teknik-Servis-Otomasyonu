@@ -11,7 +11,7 @@ namespace TeknikServis.Siniflar
     public static class Goc
     {
         // Adimlar[i]: sürüm i → i+1
-        internal static readonly string[] Adimlar = { Surum1, Surum2, Surum3, Surum4, Surum5 };
+        internal static readonly string[] Adimlar = { Surum1, Surum2, Surum3, Surum4, Surum5, Surum6, Surum7 };
 
         public static int GuncelSurum => Adimlar.Length;
 
@@ -217,6 +217,35 @@ ALTER TABLE ParcaTalepleri ADD COLUMN BirimSatis REAL;
 UPDATE ParcaTalepleri SET BirimAlis = (SELECT AlisFiyati FROM Parcalar p WHERE p.ParcaID = ParcaTalepleri.ParcaID),
     BirimSatis = (SELECT SatisFiyati FROM Parcalar p WHERE p.ParcaID = ParcaTalepleri.ParcaID)
     WHERE Durum IN ('Verildi','Söküldü');
+";
+
+        // 5 → 6: son kontrolde çekilen fotoğraflar (Tur = SonKontrol); CHECK değiştiği için tablo yeniden kurulur.
+        private const string Surum6 = @"
+CREATE TABLE ServisFotograflari_yeni (
+    FotoID    INTEGER PRIMARY KEY AUTOINCREMENT,
+    ServisID  INTEGER NOT NULL REFERENCES ServisKayitlari(ServisID),
+    FotoDosya TEXT NOT NULL,
+    Aciklama  TEXT,
+    Tur       TEXT NOT NULL DEFAULT 'Kabul' CHECK (Tur IN ('Kabul','Teknisyen','SonKontrol'))
+);
+INSERT INTO ServisFotograflari_yeni (FotoID, ServisID, FotoDosya, Aciklama, Tur)
+    SELECT FotoID, ServisID, FotoDosya, Aciklama, Tur FROM ServisFotograflari;
+DROP TABLE ServisFotograflari;
+ALTER TABLE ServisFotograflari_yeni RENAME TO ServisFotograflari;
+";
+
+        // 6 → 7: deponun stok için verdiği parça siparişleri. Servis kaydına bağlı değildir; teknisyen siparişleri ParcaTalepleri'nde kalır.
+        private const string Surum7 = @"
+CREATE TABLE StokSiparisleri (
+    SiparisID      INTEGER PRIMARY KEY AUTOINCREMENT,
+    ParcaID        INTEGER NOT NULL REFERENCES Parcalar(ParcaID),
+    Adet           INTEGER NOT NULL CHECK (Adet > 0),
+    Tedarikci      TEXT NOT NULL,
+    SiparisVerenID INTEGER NOT NULL REFERENCES Kullanicilar(KullaniciID),
+    Durum          TEXT NOT NULL DEFAULT 'Sipariş edildi' CHECK (Durum IN ('Sipariş edildi','Geldi','İptal')),
+    SiparisTarihi  TEXT NOT NULL,
+    SonucTarihi    TEXT
+);
 ";
     }
 

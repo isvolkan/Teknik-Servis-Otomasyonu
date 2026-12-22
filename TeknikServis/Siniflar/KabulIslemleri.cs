@@ -98,8 +98,8 @@ namespace TeknikServis.Siniflar
                     string hedef = Path.Combine(Veritabani.FotoKlasoru, dosya);
                     FotoKabul.Kopyala(yol, hedef);
                     kopyalanan.Add(hedef);
-                    Deger(baglanti, islem, "INSERT INTO ServisFotograflari (ServisID, FotoDosya) VALUES (@s, @f)",
-                          ("@s", servisId), ("@f", dosya));
+                    Deger(baglanti, islem, "INSERT INTO ServisFotograflari (ServisID, FotoDosya, Aciklama) VALUES (@s, @f, @a)",
+                          ("@s", servisId), ("@f", dosya), ("@a", "Ön kontrol fotoğrafı " + n));
                 }
 
                 GarantiIslemleri.YenidenDegerlendir(baglanti, islem, servisId);

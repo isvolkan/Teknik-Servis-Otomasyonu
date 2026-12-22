@@ -24,7 +24,7 @@ namespace TeknikServis.Ekranlar
         // Fotoğraf kutularındaki dosyalar (tıklayınca büyük gösterilir)
         private PictureBox[] fotoKutulari;
         private Label[] fotoYazilari;
-        private readonly (string dosya, string aciklama)[] fotolar = new (string, string)[2 * ServisIslemleri.EnFazlaFoto]; // Kabul + Teknisyen
+        private readonly (string dosya, string aciklama)[] fotolar = new (string, string)[3 * ServisIslemleri.EnFazlaFoto]; // Kabul + Teknisyen + SonKontrol
 
         // Normal akışın sırası (zaman çizelgesinde henüz gelinmemiş adımları göstermek için)
         private static readonly string[] NormalAkis =
@@ -51,8 +51,10 @@ namespace TeknikServis.Ekranlar
         {
             if (DesignMode || ServisId <= 0) return;
 
-            fotoKutulari = new[] { picFoto1, picFoto2, picFoto3, picFoto4, picFoto5, picFoto6, picFoto7, picFoto8 };
-            fotoYazilari = new[] { lblFoto1, lblFoto2, lblFoto3, lblFoto4, lblFoto5, lblFoto6, lblFoto7, lblFoto8 };
+            fotoKutulari = new[] { picFoto1, picFoto2, picFoto3, picFoto4, picFoto5, picFoto6, picFoto7, picFoto8,
+                                   picFoto9, picFoto10, picFoto11, picFoto12 };
+            fotoYazilari = new[] { lblFoto1, lblFoto2, lblFoto3, lblFoto4, lblFoto5, lblFoto6, lblFoto7, lblFoto8,
+                                   lblFoto9, lblFoto10, lblFoto11, lblFoto12 };
             foreach (var g in new[] { dgvTeklifler, dgvTalepler, dgvOdemeler })
             {
                 Yardimci.TabloBicimle(g);
@@ -522,37 +524,42 @@ namespace TeknikServis.Ekranlar
 
         private void btnOnKontrol_Click(object sender, EventArgs e)
         {
-            var secilen = new List<string>();
             int kalan = ServisIslemleri.EnFazlaFoto - fotoSayisi;
-            if (kalan > 0)
-            {
-                var cevap = MessageBox.Show(FindForm(),
-                    $"Ön kontrol fotoğrafı eklemek ister misiniz? (en fazla {kalan} tane daha)",
-                    "Ön kontrolü tamamla", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
-                if (cevap == DialogResult.Cancel) return;
-                if (cevap == DialogResult.Yes)
-                {
-                    using var dlg = new OpenFileDialog
-                    {
-                        Title = $"Fotoğraf seç (en fazla {kalan})",
-                        Filter = "Resimler|*.jpg;*.jpeg;*.png;*.bmp|Tüm dosyalar|*.*",
-                        Multiselect = true
-                    };
-                    if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
-                    secilen.AddRange(dlg.FileNames.Take(kalan));
-                    if (dlg.FileNames.Length > kalan)
-                        MessageBox.Show(FindForm(), $"En fazla {kalan} fotoğraf eklenebilir; ilk {kalan} tanesi alındı.",
-                                        "Ön kontrolü tamamla", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-            }
+            var secilen = kalan > 0
+                ? FotoSec($"Ön kontrol fotoğrafı eklemek ister misiniz? (en fazla {kalan} tane daha)", "Ön kontrolü tamamla", kalan)
+                : new List<string>();
+            if (secilen == null) return;
             if (!Onay("Ön kontrol tamamlansın mı? Kayıt teknisyenin işlerine düşecek.", "Ön kontrolü tamamla")) return;
             Calistir("Ön kontrolü tamamla", () => ServisIslemleri.OnKontroluTamamla(ServisId, secilen));
         }
 
         private void btnSonKontrol_Click(object sender, EventArgs e)
         {
+            var secilen = FotoSec($"Son kontrol fotoğrafı eklemek ister misiniz? (en fazla {ServisIslemleri.EnFazlaFoto} tane)",
+                                  "Son kontrol tamam", ServisIslemleri.EnFazlaFoto);
+            if (secilen == null) return;
             if (!Onay("Son test yapıldı mı? Kayıt teslime hazır olacak ve müşteriye bildirim gidecek.", "Son kontrol tamam")) return;
-            Calistir("Son kontrol tamam", () => ServisIslemleri.SonKontrolTamam(ServisId));
+            Calistir("Son kontrol tamam", () => ServisIslemleri.SonKontrolTamam(ServisId, secilen));
+        }
+
+        /// <summary>Fotoğraf sorusu ve dosya seçimi. "Hayır" boş liste döndürür; "İptal" ya da kapatılan dosya penceresi null.</summary>
+        private List<string> FotoSec(string soru, string baslik, int kalan)
+        {
+            var cevap = MessageBox.Show(FindForm(), soru, baslik, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            if (cevap == DialogResult.No) return new List<string>();
+            if (cevap != DialogResult.Yes) return null;
+
+            using var dlg = new OpenFileDialog
+            {
+                Title = $"Fotoğraf seç (en fazla {kalan})",
+                Filter = "Resimler|*.jpg;*.jpeg;*.png;*.bmp|Tüm dosyalar|*.*",
+                Multiselect = true
+            };
+            if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return null;
+            if (dlg.FileNames.Length > kalan)
+                MessageBox.Show(FindForm(), $"En fazla {kalan} fotoğraf eklenebilir; ilk {kalan} tanesi alındı.",
+                                baslik, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return dlg.FileNames.Take(kalan).ToList();
         }
 
         private void btnTeslim_Click(object sender, EventArgs e)

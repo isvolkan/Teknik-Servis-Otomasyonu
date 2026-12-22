@@ -1,5 +1,4 @@
 using System.Data;
-using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 
 namespace TeknikServis.Siniflar
@@ -82,19 +81,15 @@ namespace TeknikServis.Siniflar
 
         private static FisMusterisi FisinMusterisi(SqliteConnection b, SqliteTransaction t, string fisNo, string telefon, string adSoyad)
         {
-            string tel = Numara(telefon), ad = AdAnahtari(adSoyad);
-            if (GirdiDenetimi.Bos(fisNo) || GirdiDenetimi.TelefonHatasi(telefon) != null || ad.Length == 0) return null;
+            string tel = Yardimci.TelefonRakam(telefon), ad = AdAnahtari(adSoyad);
+            if (GirdiDenetimi.Bos(fisNo) || !GirdiDenetimi.TelefonYazimi(telefon) || ad.Length == 0) return null;
             return Satirlar(b, t, "SELECT m.MusteriID, m.AdSoyad, m.Telefon, m.KullaniciAdi, m.Eposta, m.Adres FROM ServisKayitlari s " +
                                   "JOIN Cihazlar c ON c.CihazID = s.CihazID JOIN Musteriler m ON m.MusteriID = c.MusteriID " +
                                   "WHERE UPPER(TRIM(s.FisNo)) = @f", ("@f", GirdiDenetimi.Temizle(fisNo).ToUpperInvariant()))
-                .Where(r => Numara(r["Telefon"] as string) == tel && TrArama.Ayni(AdAnahtari(r["AdSoyad"] as string), ad))
+                .Where(r => Yardimci.TelefonRakam(r["Telefon"] as string) == tel && TrArama.Ayni(AdAnahtari(r["AdSoyad"] as string), ad))
                 .Select(r => new FisMusterisi((long)r["MusteriID"], r["KullaniciAdi"] is string, r["Eposta"] as string, r["Adres"] as string))
                 .FirstOrDefault();
         }
-
-        // Baştaki 0 ve Türkiye kodu (90, 0090) atılır; başka ülke kodu numaranın parçasıdır
-        private static string Numara(string telefon) =>
-            Regex.Replace(string.Concat((telefon ?? "").Where(char.IsAsciiDigit)), @"^0*(90)?0*(?=\d{10}$)", "");
 
         // Fazla boşluk ve aynı harfin iki ayrı Unicode yazımı ad farkı sayılmaz; harf farkını TrArama.Ayni eşitler
         private static string AdAnahtari(string ad) =>

@@ -281,10 +281,10 @@ namespace TeknikServis.Siniflar
 
         /// <summary>
         /// Oturumun görebileceği fotoğraflar (FotoDosya, Aciklama, Tur). Personel hepsini görür; müşteri ve hızlı sorgu
-        /// teknisyen fotoğrafını yalnız "Garanti dışı" kararının kanıtı olarak görür.
+        /// ön kontrol ve son kontrol fotoğraflarını görür, teknisyen fotoğrafını yalnız "Garanti dışı" kararının kanıtı olarak görür.
         /// </summary>
         public static DataTable GorunurFotograflar(long servisId) => Veritabani.Tablo(
-            "SELECT FotoDosya, Aciklama, Tur FROM ServisFotograflari WHERE ServisID = @s AND (@personel = 1 OR Tur = 'Kabul' OR (" + GecerliKanit +
+            "SELECT FotoDosya, Aciklama, Tur FROM ServisFotograflari WHERE ServisID = @s AND (@personel = 1 OR Tur IN ('Kabul','SonKontrol') OR (" + GecerliKanit +
             " AND (SELECT GarantiDurumu FROM ServisKayitlari WHERE ServisID = @s) = @disi)) ORDER BY FotoID",
             ("@s", servisId), ("@personel", Oturum.PersonelMi ? 1 : 0), ("@onceki", OncekiInceleme), ("@disi", GarantiDurumu.Disi));
 

@@ -9,6 +9,7 @@ namespace TeknikServis.Siniflar
     {
         public const string Kabul = "Kabul";
         public const string Teknisyen = "Teknisyen";
+        public const string SonKontrol = "SonKontrol";
     }
 
     /// <summary>"Kaydı düzenle" formunun alanları. Seri no, model ve müşteri yalnız "Kabul edildi" iken değişir.</summary>

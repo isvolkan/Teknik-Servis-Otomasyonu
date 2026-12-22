@@ -8,7 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>TeknikServis</RootNamespace>
     <AssemblyName>TeknikServis</AssemblyName>
-    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <!-- %125 ve üstü ekran ölçeğinde büyütmeyi Windows yapar; SystemAware yazıları kaydırıp kesiyordu -->
+    <ApplicationHighDpiMode>DpiUnaware</ApplicationHighDpiMode>
     <ApplicationIcon>logo.ico</ApplicationIcon>
   </PropertyGroup>
 

@@ -24,6 +24,16 @@ namespace TeknikServis.Ekranlar
             picFoto8 = new PictureBox();
             lblFoto8 = new Label();
             lblFotoTeknisyen = new Label();
+            picFoto9 = new PictureBox();
+            lblFoto9 = new Label();
+            picFoto10 = new PictureBox();
+            lblFoto10 = new Label();
+            picFoto11 = new PictureBox();
+            lblFoto11 = new Label();
+            picFoto12 = new PictureBox();
+            lblFoto12 = new Label();
+            lblFotoSonKontrol = new Label();
+            lblSonKontrolSayi = new Label();
             btnFotoDuzenle = new Button();
             flpUstDugmeler = new FlowLayoutPanel();
             btnKaydiDuzenle = new Button();
@@ -1234,6 +1244,114 @@ namespace TeknikServis.Ekranlar
             lblFotoTeknisyen.Visible = false;
             pnlFotolar.Controls.Add(lblFotoTeknisyen);
             //
+            // picFoto9
+            //
+            picFoto9.BorderStyle = BorderStyle.FixedSingle;
+            picFoto9.Click += picFoto_Click;
+            picFoto9.Location = new Point(16, 340);
+            picFoto9.Name = "picFoto9";
+            picFoto9.Size = new Size(130, 96);
+            picFoto9.SizeMode = PictureBoxSizeMode.Zoom;
+            picFoto9.Visible = false;
+            pnlFotolar.Controls.Add(picFoto9);
+            //
+            // lblFoto9
+            //
+            lblFoto9.AutoEllipsis = true;
+            lblFoto9.Font = new Font("Segoe UI", 8.5F);
+            lblFoto9.Location = new Point(16, 440);
+            lblFoto9.Name = "lblFoto9";
+            lblFoto9.Size = new Size(130, 20);
+            lblFoto9.Tag = "soluk";
+            lblFoto9.Visible = false;
+            pnlFotolar.Controls.Add(lblFoto9);
+            //
+            // picFoto10
+            //
+            picFoto10.BorderStyle = BorderStyle.FixedSingle;
+            picFoto10.Click += picFoto_Click;
+            picFoto10.Location = new Point(156, 340);
+            picFoto10.Name = "picFoto10";
+            picFoto10.Size = new Size(130, 96);
+            picFoto10.SizeMode = PictureBoxSizeMode.Zoom;
+            picFoto10.Visible = false;
+            pnlFotolar.Controls.Add(picFoto10);
+            //
+            // lblFoto10
+            //
+            lblFoto10.AutoEllipsis = true;
+            lblFoto10.Font = new Font("Segoe UI", 8.5F);
+            lblFoto10.Location = new Point(156, 440);
+            lblFoto10.Name = "lblFoto10";
+            lblFoto10.Size = new Size(130, 20);
+            lblFoto10.Tag = "soluk";
+            lblFoto10.Visible = false;
+            pnlFotolar.Controls.Add(lblFoto10);
+            //
+            // picFoto11
+            //
+            picFoto11.BorderStyle = BorderStyle.FixedSingle;
+            picFoto11.Click += picFoto_Click;
+            picFoto11.Location = new Point(296, 340);
+            picFoto11.Name = "picFoto11";
+            picFoto11.Size = new Size(130, 96);
+            picFoto11.SizeMode = PictureBoxSizeMode.Zoom;
+            picFoto11.Visible = false;
+            pnlFotolar.Controls.Add(picFoto11);
+            //
+            // lblFoto11
+            //
+            lblFoto11.AutoEllipsis = true;
+            lblFoto11.Font = new Font("Segoe UI", 8.5F);
+            lblFoto11.Location = new Point(296, 440);
+            lblFoto11.Name = "lblFoto11";
+            lblFoto11.Size = new Size(130, 20);
+            lblFoto11.Tag = "soluk";
+            lblFoto11.Visible = false;
+            pnlFotolar.Controls.Add(lblFoto11);
+            //
+            // picFoto12
+            //
+            picFoto12.BorderStyle = BorderStyle.FixedSingle;
+            picFoto12.Click += picFoto_Click;
+            picFoto12.Location = new Point(436, 340);
+            picFoto12.Name = "picFoto12";
+            picFoto12.Size = new Size(130, 96);
+            picFoto12.SizeMode = PictureBoxSizeMode.Zoom;
+            picFoto12.Visible = false;
+            pnlFotolar.Controls.Add(picFoto12);
+            //
+            // lblFoto12
+            //
+            lblFoto12.AutoEllipsis = true;
+            lblFoto12.Font = new Font("Segoe UI", 8.5F);
+            lblFoto12.Location = new Point(436, 440);
+            lblFoto12.Name = "lblFoto12";
+            lblFoto12.Size = new Size(130, 20);
+            lblFoto12.Tag = "soluk";
+            lblFoto12.Visible = false;
+            pnlFotolar.Controls.Add(lblFoto12);
+            //
+            // lblFotoSonKontrol
+            //
+            lblFotoSonKontrol.AutoSize = true;
+            lblFotoSonKontrol.Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold);
+            lblFotoSonKontrol.Location = new Point(16, 314);
+            lblFotoSonKontrol.Name = "lblFotoSonKontrol";
+            lblFotoSonKontrol.Text = "Son kontrol fotoğrafları";
+            lblFotoSonKontrol.Visible = false;
+            pnlFotolar.Controls.Add(lblFotoSonKontrol);
+            //
+            // lblSonKontrolSayi
+            //
+            lblSonKontrolSayi.AutoSize = true;
+            lblSonKontrolSayi.Location = new Point(212, 317);
+            lblSonKontrolSayi.Name = "lblSonKontrolSayi";
+            lblSonKontrolSayi.Tag = "soluk";
+            lblSonKontrolSayi.Text = "0 / 4";
+            lblSonKontrolSayi.Visible = false;
+            pnlFotolar.Controls.Add(lblSonKontrolSayi);
+            //
             // btnFotoDuzenle
             //
             btnFotoDuzenle.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -1651,6 +1769,16 @@ namespace TeknikServis.Ekranlar
         private PictureBox picFoto8;
         private Label lblFoto8;
         private Label lblFotoTeknisyen;
+        private PictureBox picFoto9;
+        private Label lblFoto9;
+        private PictureBox picFoto10;
+        private Label lblFoto10;
+        private PictureBox picFoto11;
+        private Label lblFoto11;
+        private PictureBox picFoto12;
+        private Label lblFoto12;
+        private Label lblFotoSonKontrol;
+        private Label lblSonKontrolSayi;
         private Button btnFotoDuzenle;
         private FlowLayoutPanel flpUstDugmeler;
         private Button btnKaydiDuzenle;

@@ -16,11 +16,13 @@ namespace TeknikServis.Ekranlar
             var kabul = satirlar[FotoTuru.Kabul].Take(ServisIslemleri.EnFazlaFoto).ToList();
             // Önceki adaylığın fotoğrafları sona kalır; yer yetmezse güncel kanıt görünür
             var teknisyen = satirlar[FotoTuru.Teknisyen].OrderBy(r => r["Aciklama"] as string == GarantiIslemleri.OncekiInceleme).Take(ServisIslemleri.EnFazlaFoto).ToList();
+            var sonKontrol = satirlar[FotoTuru.SonKontrol].Take(ServisIslemleri.EnFazlaFoto).ToList();
+            var gruplar = new[] { kabul, teknisyen, sonKontrol }; // kutu dörtlülerinin sırası
             fotoSayisi = kabul.Count;
 
             for (int i = 0; i < fotoKutulari.Length; i++)
             {
-                var grup = i < ServisIslemleri.EnFazlaFoto ? kabul : teknisyen;
+                var grup = gruplar[i / ServisIslemleri.EnFazlaFoto];
                 int sira = i % ServisIslemleri.EnFazlaFoto;
                 var r = sira < grup.Count ? grup[sira] : null;
                 string dosya = r?["FotoDosya"].ToString();
@@ -36,12 +38,21 @@ namespace TeknikServis.Ekranlar
             object garanti = Veritabani.Deger("SELECT GarantiDurumu FROM ServisKayitlari WHERE ServisID = @s", ("@s", ServisId));
             duzenlenebilir = Oturum.Rol == Rol.Kabul && ServisIslemleri.DuzenlemeAcik(durum, garanti as string);
 
-            // İkinci sıra yalnız teknisyen fotoğrafı varsa
-            bool ikinciSira = teknisyen.Count > 0;
-            lblFotoTeknisyen.Visible = ikinciSira;
+            // Teknisyen ve son kontrol sıraları yalnız fotoğrafları varsa
+            lblFotoTeknisyen.Visible = teknisyen.Count > 0;
+            lblFotoSonKontrol.Visible = lblSonKontrolSayi.Visible = sonKontrol.Count > 0;
+            lblSonKontrolSayi.Text = $"{sonKontrol.Count} / {ServisIslemleri.EnFazlaFoto}";
             for (int i = ServisIslemleri.EnFazlaFoto; i < fotoKutulari.Length; i++)
-                fotoKutulari[i].Visible = fotoYazilari[i].Visible = ikinciSira;
-            pnlFotolar.Height = LogicalToDeviceUnits(ikinciSira ? 322 : 176);
+                fotoKutulari[i].Visible = fotoYazilari[i].Visible = gruplar[i / ServisIslemleri.EnFazlaFoto].Count > 0;
+            // Ölçüler kontrollerden alınır: büyük ekran ölçeğinde yazıyla birlikte büyüyen konumlar piksel oranından fazla uzar.
+            // Teknisyen sırası yoksa son kontrol onun yerine çıkar
+            int siraBoyu = lblFoto5.Bottom - lblFoto1.Bottom;
+            int kayma = lblFotoTeknisyen.Top + (teknisyen.Count > 0 ? siraBoyu : 0) - lblFotoSonKontrol.Top;
+            foreach (Control c in fotoKutulari.Skip(2 * ServisIslemleri.EnFazlaFoto).Concat<Control>(fotoYazilari.Skip(2 * ServisIslemleri.EnFazlaFoto))
+                                              .Append(lblFotoSonKontrol).Append(lblSonKontrolSayi))
+                c.Top += kayma;
+            int sonYazi = (sonKontrol.Count > 0 ? lblFoto9 : teknisyen.Count > 0 ? lblFoto5 : lblFoto1).Bottom;
+            pnlFotolar.Height = Math.Max(LogicalToDeviceUnits(176), sonYazi + LogicalToDeviceUnits(8));
 
             btnFotoDuzenle.Visible = duzenlenebilir;
             lblFotoBilgi.Text = $"{fotoSayisi} / {ServisIslemleri.EnFazlaFoto}" +

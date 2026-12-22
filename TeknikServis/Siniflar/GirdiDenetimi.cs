@@ -16,6 +16,9 @@ namespace TeknikServis.Siniflar
         private static readonly Regex EpostaKalibi =
             new(@"^[^\s@'"",;<>()]+@[^\s@'"",;<>().]+(\.[^\s@'"",;<>().]+)+$", RegexOptions.CultureInvariant);
 
+        private static readonly Regex TelefonKalibi =
+            new(@"^(?:(?:0|90|0090)?[1-9]\d{9}|\+900?[1-9]\d{9}|\+(?!0|90)\d{8,15})$", RegexOptions.CultureInvariant);
+
         /// <summary>
         /// Görünmez ve denetim karakterlerini atar, baştaki ve sondaki boşluğu kırpar; null boş metin olur.
         /// Satır sonu, sekme ve birleşik emojilerin bağlayıcısı kalır.
@@ -85,14 +88,20 @@ namespace TeknikServis.Siniflar
             : GorunurHarf(ad) < 2 ? "Ad soyad en az 2 karakter olmalıdır."
             : UzunlukHatasi("Ad soyad", ad, AdSiniri);
 
-        /// <summary>Rakam, boşluk, + ( ) - ; 10–15 rakam. Eski bozuk numaraya ayrıcalık yok: kaydederken düzeltilir.</summary>
-        public static string TelefonHatasi(string telefon)
+        /// <summary>
+        /// "+" yoksa Türkiye numarasıdır: 0, 90 ya da 0090 sonrası 10 rakam. "+90" sonrası da 10 rakam (araya 0 yazılabilir).
+        /// Başka ülke "+" ile yazılır, ülke koduyla 8–15 rakam.
+        /// </summary>
+        public static string TelefonHatasi(string telefon, string eski = null) =>
+            Degismedi(telefon, eski) || TelefonYazimi(telefon) && TelefonKalibi.IsMatch(Regex.Replace(Temizle(telefon), "[ ()-]", "")) ? null
+            : "Telefon numarası geçersiz. Rakamları kontrol edin (ör. 05xx xxx xx xx).";
+
+        /// <summary>Yalnız telefon karakterleri (rakam, boşluk, + ( ) -) ve 8–15 rakam; numaranın doğruluğuna bakmaz.</summary>
+        public static bool TelefonYazimi(string telefon)
         {
             telefon = Temizle(telefon);
-            bool gecerli = telefon.Length <= 30 && telefon.All(c => char.IsAsciiDigit(c) || " +()-".Contains(c)) &&
-                           telefon.Count(char.IsAsciiDigit) is >= 10 and <= 15;
-            return gecerli ? null
-                : "Telefon numarası geçersiz (10–15 rakam yazın).";
+            return telefon.Length <= 30 && telefon.All(c => char.IsAsciiDigit(c) || " +()-".Contains(c)) &&
+                   telefon.Count(char.IsAsciiDigit) is >= 8 and <= 15;
         }
 
         public static string EpostaHatasi(string eposta, string eski = null)
@@ -104,10 +113,10 @@ namespace TeknikServis.Siniflar
 
         /// <summary>Yeni müşteri penceresi ve Müşteriler ekranı.</summary>
         public static string MusteriHatasi(string ad, string telefon, string eposta, string adres,
-                                           string eskiAd = null, string eskiEposta = null, string eskiAdres = null)
+                                           string eskiAd = null, string eskiEposta = null, string eskiAdres = null, string eskiTelefon = null)
         {
             if (Bos(ad) || Bos(telefon)) return "Ad soyad ve 10 haneli telefon zorunlu.";
-            return AdHatasi(ad, eskiAd) ?? TelefonHatasi(telefon) ?? EpostaHatasi(eposta, eskiEposta)
+            return AdHatasi(ad, eskiAd) ?? TelefonHatasi(telefon, eskiTelefon) ?? EpostaHatasi(eposta, eskiEposta)
                 ?? UzunlukHatasi("Adres", adres, AdresSiniri, eskiAdres);
         }
 

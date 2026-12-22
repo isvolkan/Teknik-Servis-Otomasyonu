@@ -22,26 +22,50 @@ namespace TeknikServis.Siniflar
         public static void OnKontroluTamamla(int servisId, IEnumerable<string> fotoYollari)
         {
             RolKontrol(Rol.Kabul);
+            FotoluIslem((b, t, fotoEkle) =>
+            {
+                string fisNo = FisNo(b, t, servisId);
+                DurumKontrol(b, t, servisId, Durumlar.KabulEdildi);
+                int mevcut = FotoSayisi(b, t, servisId, FotoTuru.Kabul);
+                foreach (string yol in (fotoYollari ?? Enumerable.Empty<string>()).Take(EnFazlaFoto - mevcut))
+                    fotoEkle(servisId, fisNo, yol, FotoTuru.Kabul, "Ön kontrol fotoğrafı", ++mevcut);
+                DurumDegistir(b, t, servisId, Durumlar.KabulEdildi, Durumlar.OnKontrol,
+                              "Ön kontrol tamamlandı, teknisyene atandı");
+            });
+        }
+
+        /// <summary>Son kontrol → Teslime hazır; müşteriye bildirim. Verilen fotoğraflar kayda eklenir, sınırı aşan istek reddedilir.</summary>
+        public static void SonKontrolTamam(int servisId, IReadOnlyList<string> fotolar = null) => FotoluIslem((b, t, fotoEkle) =>
+        {
+            RolKontrol(Rol.Kabul);
+            DurumDegistir(b, t, servisId, Durumlar.SonKontrol, Durumlar.TeslimeHazir, "Son kontrol tamam");
+            string fisNo = FisNo(b, t, servisId);
+            fotolar ??= Array.Empty<string>();
+            int mevcut = FotoSayisi(b, t, servisId, FotoTuru.SonKontrol);
+            if (mevcut + fotolar.Count > EnFazlaFoto)
+                throw new InvalidOperationException($"En fazla {EnFazlaFoto} son kontrol fotoğrafı eklenebilir.");
+            foreach (string yol in fotolar)
+                fotoEkle(servisId, fisNo, yol, FotoTuru.SonKontrol, "Son kontrol fotoğrafı", ++mevcut);
+            Bildirim(b, t, servisId, $"{fisNo} numaralı cihazınız teslime hazır.");
+        });
+
+        private delegate void FotoEkleyici(int servisId, string fisNo, string yol, string tur, string ad, int sira);
+
+        /// <summary>
+        /// Fotoğraf da ekleyen durum değişikliği. Kopyalanan dosyalar izlenir; işlem geri alınırsa onlar da silinir.
+        /// </summary>
+        private static void FotoluIslem(Action<SqliteConnection, SqliteTransaction, FotoEkleyici> is_)
+        {
             var kopyalananlar = new List<string>();
             try
             {
-                Islem((b, t) =>
+                Islem((b, t) => is_(b, t, (servisId, fisNo, yol, tur, ad, sira) =>
                 {
-                    string fisNo = FisNo(b, t, servisId);
-                    DurumKontrol(b, t, servisId, Durumlar.KabulEdildi);
-                    long mevcut = Convert.ToInt64(Tek(b, t, "SELECT COUNT(*) FROM ServisFotograflari WHERE ServisID = @s AND Tur = 'Kabul'", ("@s", servisId)));
-                    foreach (string yol in fotoYollari ?? Enumerable.Empty<string>())
-                    {
-                        if (mevcut >= EnFazlaFoto) break;
-                        mevcut++;
-                        string dosya = FotoKopyala(yol, fisNo, (int)mevcut);
-                        kopyalananlar.Add(dosya);
-                        Komut(b, t, "INSERT INTO ServisFotograflari (ServisID, FotoDosya, Aciklama) VALUES (@s, @f, @a)",
-                              ("@s", servisId), ("@f", dosya), ("@a", "Ön kontrol fotoğrafı " + mevcut));
-                    }
-                    DurumDegistir(b, t, servisId, Durumlar.KabulEdildi, Durumlar.OnKontrol,
-                                  "Ön kontrol tamamlandı, teknisyene atandı");
-                });
+                    string dosya = FotoKopyala(yol, fisNo, sira);
+                    kopyalananlar.Add(dosya);
+                    Komut(b, t, "INSERT INTO ServisFotograflari (ServisID, FotoDosya, Aciklama, Tur) VALUES (@s, @f, @a, @tur)",
+                          ("@s", servisId), ("@f", dosya), ("@a", $"{ad} {sira}"), ("@tur", tur));
+                }));
             }
             catch
             {
@@ -52,13 +76,8 @@ namespace TeknikServis.Siniflar
             }
         }
 
-        /// <summary>Son kontrol → Teslime hazır; müşteriye bildirim.</summary>
-        public static void SonKontrolTamam(int servisId) => Islem((b, t) =>
-        {
-            RolKontrol(Rol.Kabul);
-            DurumDegistir(b, t, servisId, Durumlar.SonKontrol, Durumlar.TeslimeHazir, "Son kontrol tamam");
-            Bildirim(b, t, servisId, $"{FisNo(b, t, servisId)} numaralı cihazınız teslime hazır.");
-        });
+        private static int FotoSayisi(SqliteConnection b, SqliteTransaction t, int servisId, string tur) => Convert.ToInt32(
+            Tek(b, t, "SELECT COUNT(*) FROM ServisFotograflari WHERE ServisID = @s AND Tur = @tur", ("@s", servisId), ("@tur", tur)));
 
         // ================= Teknisyen =================
 

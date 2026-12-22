@@ -166,7 +166,7 @@ namespace TeknikServis.Ekranlar
             string ad = GirdiDenetimi.Temizle(txtAd.Text), telefon = GirdiDenetimi.Temizle(txtTelefon.Text);
             var eski = seciliId == 0 ? null : musteriler.Rows.Cast<DataRow>().FirstOrDefault(r => Convert.ToInt64(r["MusteriID"]) == seciliId);
             if (GirdiDenetimi.MusteriHatasi(ad, telefon, txtEposta.Text, txtAdres.Text, eski?["AdSoyad"] as string,
-                                            eski?["Eposta"] as string, eski?["Adres"] as string) is { } hata)
+                                            eski?["Eposta"] as string, eski?["Adres"] as string, eski?["Telefon"] as string) is { } hata)
             {
                 MessageBox.Show(this, hata, "Müşteriler");
                 return;
