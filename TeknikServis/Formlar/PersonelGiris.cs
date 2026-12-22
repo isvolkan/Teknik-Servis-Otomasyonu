@@ -13,14 +13,16 @@ namespace TeknikServis.Formlar
 
         private void btnGiris_Click(object sender, EventArgs e)
         {
-            if (Dogrula(txtKullaniciAdi.Text, txtSifre.Text))
+            bool bos = string.IsNullOrWhiteSpace(txtKullaniciAdi.Text) || txtSifre.Text.Length == 0;
+            if (!bos && Dogrula(txtKullaniciAdi.Text, txtSifre.Text))
             {
                 DialogResult = DialogResult.OK;
                 return;
             }
+            lblHata.Text = bos ? "Alanları doldurun." : "Kullanıcı adı veya şifre hatalı";
             lblHata.Visible = true;
             txtSifre.Clear();
-            txtSifre.Focus();
+            (bos && string.IsNullOrWhiteSpace(txtKullaniciAdi.Text) ? txtKullaniciAdi : txtSifre).Focus();
         }
 
         /// <summary>Kullanıcı adı + şifre doğruysa Oturum'u doldurur ve true döner.</summary>
@@ -28,7 +30,7 @@ namespace TeknikServis.Formlar
         {
             var tablo = Veritabani.Tablo(
                 "SELECT KullaniciID, AdSoyad, SifreHash, Rol, TemaKoyu FROM Kullanicilar " +
-                "WHERE KullaniciAdi = @ka AND AktifMi = 1", ("@ka", (kullaniciAdi ?? "").Trim()));
+                "WHERE KullaniciAdi = @ka AND AktifMi = 1", ("@ka", GirdiDenetimi.KayitliKullaniciAdi("Kullanicilar", kullaniciAdi)));
             if (tablo.Rows.Count == 0) return false;
 
             var satir = tablo.Rows[0];

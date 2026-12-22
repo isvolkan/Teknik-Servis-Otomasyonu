@@ -5,7 +5,7 @@ namespace TeknikServis.Formlar.Giris
     /// <summary>
     /// Giriş ekranında (GirisSecenekleri) sağdan kayan panellerin ortak sözleşmesi.
     /// Uygulayanlar: PersonelGirisPaneli, UyeGirisPaneli, UyeOlPaneli, HizliSorguPaneli (hepsi UserControl).
-    /// Kurallar ve eski formlarla birebir davranış eşlemesi: docs/ai/giris-sozlesmesi.md.
+    /// Davranışları eski giriş formlarıyla aynıdır.
     ///
     /// Sorumluluk bölümü:
     ///  - Panel: alanlar, doğrulama, hata etiketi, Oturum'u doldurma; sonunda GirisBasarili yükseltir.

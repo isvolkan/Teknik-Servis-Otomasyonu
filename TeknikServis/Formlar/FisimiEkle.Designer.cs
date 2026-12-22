@@ -47,9 +47,9 @@ namespace TeknikServis.Formlar
             //
             lblAciklama.Location = new Point(26, 54);
             lblAciklama.Name = "lblAciklama";
-            lblAciklama.Size = new Size(368, 38);
+            lblAciklama.Size = new Size(368, 42);
             lblAciklama.Tag = "soluk";
-            lblAciklama.Text = "Üye olmadan önce bıraktığınız cihazı hesabınıza bağlamak için fiş no ve telefon numaranızı girin.";
+            lblAciklama.Text = "Fiş no ve telefonunuzu girin. Fişteki ad soyad, hesabınızdaki adla aynı olmalı.";
             //
             // lblFisNo
             //

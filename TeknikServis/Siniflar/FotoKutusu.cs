@@ -17,7 +17,7 @@ namespace TeknikServis.Siniflar
             };
         }
 
-        /// <summary>Tam yoldaki resmi gösterir; dosya yoksa ya da bozuksa kutu boş kalır.</summary>
+        /// <summary>Tam yoldaki resmi gösterir; dosya yoksa, bozuksa ya da okunamıyorsa kutu boş kalır.</summary>
         public static bool Goster(PictureBox kutu, string yol)
         {
             var eski = kutu.Image;
@@ -31,7 +31,7 @@ namespace TeknikServis.Siniflar
                     using var resim = Image.FromStream(akis);
                     kutu.Image = new Bitmap(resim);
                 }
-                catch (ArgumentException) { /* resim değil: yer tutucu görünür */ }
+                catch (Exception h) when (FotoKabul.AcilamadiMi(h)) { /* bozuk ya da kilitli dosya: yer tutucu görünür */ }
             }
             kutu.Invalidate();
             return kutu.Image != null;

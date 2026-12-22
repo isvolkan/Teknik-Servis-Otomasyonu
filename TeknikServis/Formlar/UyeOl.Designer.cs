@@ -24,6 +24,12 @@ namespace TeknikServis.Formlar
             txtAdSoyad = new TextBox();
             lblTelefon = new Label();
             txtTelefon = new TextBox();
+            lblFisNo = new Label();
+            txtFisNo = new TextBox();
+            lblEposta = new Label();
+            txtEposta = new TextBox();
+            lblAdres = new Label();
+            txtAdres = new TextBox();
             lblKullaniciAdi = new Label();
             txtKullaniciAdi = new TextBox();
             lblSifre = new Label();
@@ -75,64 +81,108 @@ namespace TeknikServis.Formlar
             txtTelefon.Size = new Size(356, 25);
             txtTelefon.TabIndex = 1;
             //
+            // lblFisNo
+            //
+            lblFisNo.AutoSize = true;
+            lblFisNo.Location = new Point(30, 176);
+            lblFisNo.Name = "lblFisNo";
+            lblFisNo.Text = "Fiş no (varsa)";
+            //
+            // txtFisNo
+            //
+            txtFisNo.Location = new Point(32, 198);
+            txtFisNo.Name = "txtFisNo";
+            txtFisNo.PlaceholderText = "Örn. SRV-2026-0003";
+            txtFisNo.Size = new Size(356, 25);
+            txtFisNo.TabIndex = 2;
+            //
+            // lblEposta
+            //
+            lblEposta.AutoSize = true;
+            lblEposta.Location = new Point(30, 232);
+            lblEposta.Name = "lblEposta";
+            lblEposta.Text = "E-posta (isteğe bağlı)";
+            //
+            // txtEposta
+            //
+            txtEposta.Location = new Point(32, 254);
+            txtEposta.Name = "txtEposta";
+            txtEposta.Size = new Size(356, 25);
+            txtEposta.TabIndex = 3;
+            //
+            // lblAdres
+            //
+            lblAdres.AutoSize = true;
+            lblAdres.Location = new Point(30, 288);
+            lblAdres.Name = "lblAdres";
+            lblAdres.Text = "Adres (isteğe bağlı)";
+            //
+            // txtAdres
+            //
+            txtAdres.Location = new Point(32, 310);
+            txtAdres.Name = "txtAdres";
+            txtAdres.Size = new Size(356, 25);
+            txtAdres.TabIndex = 4;
+            //
             // lblKullaniciAdi
             //
             lblKullaniciAdi.AutoSize = true;
-            lblKullaniciAdi.Location = new Point(30, 176);
+            lblKullaniciAdi.Location = new Point(30, 344);
             lblKullaniciAdi.Name = "lblKullaniciAdi";
             lblKullaniciAdi.Text = "Kullanıcı adı";
             //
             // txtKullaniciAdi
             //
-            txtKullaniciAdi.Location = new Point(32, 198);
+            txtKullaniciAdi.Location = new Point(32, 366);
             txtKullaniciAdi.Name = "txtKullaniciAdi";
             txtKullaniciAdi.Size = new Size(356, 25);
-            txtKullaniciAdi.TabIndex = 2;
+            txtKullaniciAdi.TabIndex = 5;
             //
             // lblSifre
             //
             lblSifre.AutoSize = true;
-            lblSifre.Location = new Point(30, 232);
+            lblSifre.Location = new Point(30, 400);
             lblSifre.Name = "lblSifre";
             lblSifre.Text = "Şifre";
             //
             // txtSifre
             //
-            txtSifre.Location = new Point(32, 254);
+            txtSifre.Location = new Point(32, 422);
             txtSifre.Name = "txtSifre";
             txtSifre.Size = new Size(356, 25);
-            txtSifre.TabIndex = 3;
+            txtSifre.TabIndex = 6;
             txtSifre.UseSystemPasswordChar = true;
             //
             // lblSifre2
             //
             lblSifre2.AutoSize = true;
-            lblSifre2.Location = new Point(30, 288);
+            lblSifre2.Location = new Point(30, 456);
             lblSifre2.Name = "lblSifre2";
             lblSifre2.Text = "Şifre (tekrar)";
             //
             // txtSifre2
             //
-            txtSifre2.Location = new Point(32, 310);
+            txtSifre2.Location = new Point(32, 478);
             txtSifre2.Name = "txtSifre2";
             txtSifre2.Size = new Size(356, 25);
-            txtSifre2.TabIndex = 4;
+            txtSifre2.TabIndex = 7;
             txtSifre2.UseSystemPasswordChar = true;
             //
             // lblHata
             //
             lblHata.AutoSize = true;
-            lblHata.Location = new Point(30, 346);
+            lblHata.Location = new Point(30, 514);
+            lblHata.MaximumSize = new Size(360, 0);
             lblHata.Name = "lblHata";
             lblHata.Tag = "hata";
             lblHata.Text = "";
             //
             // btnKaydet
             //
-            btnKaydet.Location = new Point(228, 380);
+            btnKaydet.Location = new Point(228, 556);
             btnKaydet.Name = "btnKaydet";
             btnKaydet.Size = new Size(160, 38);
-            btnKaydet.TabIndex = 5;
+            btnKaydet.TabIndex = 8;
             btnKaydet.Tag = "vurgu";
             btnKaydet.Text = "Hesap oluştur";
             btnKaydet.Click += btnKaydet_Click;
@@ -140,10 +190,10 @@ namespace TeknikServis.Formlar
             // btnIptal
             //
             btnIptal.DialogResult = DialogResult.Cancel;
-            btnIptal.Location = new Point(32, 380);
+            btnIptal.Location = new Point(32, 556);
             btnIptal.Name = "btnIptal";
             btnIptal.Size = new Size(110, 38);
-            btnIptal.TabIndex = 6;
+            btnIptal.TabIndex = 9;
             btnIptal.Text = "Vazgeç";
             //
             // UyeOl
@@ -152,7 +202,7 @@ namespace TeknikServis.Formlar
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             CancelButton = btnIptal;
-            ClientSize = new Size(420, 444);
+            ClientSize = new Size(420, 620);
             Controls.Add(btnIptal);
             Controls.Add(btnKaydet);
             Controls.Add(lblHata);
@@ -162,6 +212,12 @@ namespace TeknikServis.Formlar
             Controls.Add(lblSifre);
             Controls.Add(txtKullaniciAdi);
             Controls.Add(lblKullaniciAdi);
+            Controls.Add(txtAdres);
+            Controls.Add(lblAdres);
+            Controls.Add(txtEposta);
+            Controls.Add(lblEposta);
+            Controls.Add(txtFisNo);
+            Controls.Add(lblFisNo);
             Controls.Add(txtTelefon);
             Controls.Add(lblTelefon);
             Controls.Add(txtAdSoyad);
@@ -191,6 +247,12 @@ namespace TeknikServis.Formlar
         private TextBox txtAdSoyad;
         private Label lblTelefon;
         private TextBox txtTelefon;
+        private Label lblFisNo;
+        private TextBox txtFisNo;
+        private Label lblEposta;
+        private TextBox txtEposta;
+        private Label lblAdres;
+        private TextBox txtAdres;
         private Label lblKullaniciAdi;
         private TextBox txtKullaniciAdi;
         private Label lblSifre;

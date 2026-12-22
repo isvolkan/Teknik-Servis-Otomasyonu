@@ -19,9 +19,9 @@ namespace TeknikServis.Ekranlar
             pnlGenel = new Panel();
             lblGenelBaslik = new Label();
             lblGaranti = new Label();
-            nudGaranti = new NumericUpDown();
+            nudGaranti = new TeknikServis.Siniflar.SayiKutusu();
             lblUcretInceleme = new Label();
-            nudInceleme = new NumericUpDown();
+            nudInceleme = new TeknikServis.Siniflar.SayiKutusu();
             btnAyarKaydet = new Button();
             lblDurum = new Label();
             chkKatalog = new CheckBox();
@@ -35,7 +35,7 @@ namespace TeknikServis.Ekranlar
             lblHizmet = new Label();
             txtHizmet = new TextBox();
             lblUcret = new Label();
-            nudUcret = new NumericUpDown();
+            nudUcret = new TeknikServis.Siniflar.SayiKutusu();
             btnEkle = new Button();
             btnGuncelle = new Button();
             btnSil = new Button();
@@ -47,6 +47,31 @@ namespace TeknikServis.Ekranlar
             lblFiyatBaslik = new Label();
             btnSekmeHizmet = new Button();
             btnSekmeParca = new Button();
+            btnSekmeKargo = new Button();
+            tabKargo = new TabPage();
+            dgvKargo = new DataGridView();
+            pnlKargoForm = new FlowLayoutPanel();
+            lblKargoAd = new Label();
+            txtKargoAd = new TextBox();
+            lblKargoKucuk = new Label();
+            nudKargoKucuk = new TeknikServis.Siniflar.SayiKutusu();
+            lblKargoBuyuk = new Label();
+            nudKargoBuyuk = new TeknikServis.Siniflar.SayiKutusu();
+            btnKargoEkle = new Button();
+            btnKargoGuncelle = new Button();
+            btnKargoSil = new Button();
+            btnKargoPasif = new Button();
+            btnKargoTemizle = new Button();
+            lblIban = new Label();
+            txtIban = new TextBox();
+            btnIbanKaydet = new Button();
+            pnlVeri = new Panel();
+            pnlVeriIc = new Panel();
+            lblVeriBaslik = new Label();
+            btnDemoSifirla = new Button();
+            lblYedek = new Label();
+            cmbYedek = new ComboBox();
+            btnGeriYukle = new Button();
             pnlUstBosluk.SuspendLayout();
             pnlGenel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)nudGaranti).BeginInit();
@@ -60,6 +85,13 @@ namespace TeknikServis.Ekranlar
             tabParca.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvParca).BeginInit();
             pnlSekme.SuspendLayout();
+            tabKargo.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvKargo).BeginInit();
+            pnlKargoForm.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)nudKargoKucuk).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)nudKargoBuyuk).BeginInit();
+            pnlVeri.SuspendLayout();
+            pnlVeriIc.SuspendLayout();
             SuspendLayout();
             // 
             // pnlUstBosluk
@@ -116,6 +148,7 @@ namespace TeknikServis.Ekranlar
             nudGaranti.Name = "nudGaranti";
             nudGaranti.Size = new Size(160, 25);
             nudGaranti.TabIndex = 0;
+            nudGaranti.TamSayi = true;
             // 
             // lblUcretInceleme
             // 
@@ -134,6 +167,7 @@ namespace TeknikServis.Ekranlar
             nudInceleme.Name = "nudInceleme";
             nudInceleme.Size = new Size(160, 25);
             nudInceleme.TabIndex = 1;
+            nudInceleme.TamSayi = true;
             nudInceleme.ThousandsSeparator = true;
             // 
             // btnAyarKaydet
@@ -173,18 +207,19 @@ namespace TeknikServis.Ekranlar
             pnlFiyat.Location = new Point(0, 128);
             pnlFiyat.Name = "pnlFiyat";
             pnlFiyat.Padding = new Padding(16, 8, 16, 12);
-            pnlFiyat.Size = new Size(1000, 552);
+            pnlFiyat.Size = new Size(1000, 484);
             pnlFiyat.TabIndex = 1;
             // 
             // tabFiyat
             // 
             tabFiyat.Controls.Add(tabHizmet);
             tabFiyat.Controls.Add(tabParca);
+            tabFiyat.Controls.Add(tabKargo);
             tabFiyat.Dock = DockStyle.Fill;
             tabFiyat.Location = new Point(16, 50);
             tabFiyat.Name = "tabFiyat";
             tabFiyat.SelectedIndex = 0;
-            tabFiyat.Size = new Size(968, 490);
+            tabFiyat.Size = new Size(968, 422);
             tabFiyat.TabIndex = 1;
             // 
             // tabHizmet
@@ -193,7 +228,7 @@ namespace TeknikServis.Ekranlar
             tabHizmet.Controls.Add(pnlHizmetForm);
             tabHizmet.Location = new Point(4, 26);
             tabHizmet.Name = "tabHizmet";
-            tabHizmet.Size = new Size(960, 460);
+            tabHizmet.Size = new Size(960, 392);
             tabHizmet.TabIndex = 0;
             tabHizmet.Text = "İşçilik tarifesi";
             // 
@@ -206,7 +241,7 @@ namespace TeknikServis.Ekranlar
             dgvHizmet.Location = new Point(0, 0);
             dgvHizmet.Name = "dgvHizmet";
             dgvHizmet.RowTemplate.Height = 30;
-            dgvHizmet.Size = new Size(960, 376);
+            dgvHizmet.Size = new Size(960, 308);
             dgvHizmet.TabIndex = 0;
             dgvHizmet.CellClick += dgvHizmet_CellClick;
             dgvHizmet.CellFormatting += dgvPara_CellFormatting;
@@ -225,7 +260,7 @@ namespace TeknikServis.Ekranlar
             pnlHizmetForm.Controls.Add(btnSil);
             pnlHizmetForm.Controls.Add(btnTemizle);
             pnlHizmetForm.Dock = DockStyle.Bottom;
-            pnlHizmetForm.Location = new Point(0, 376);
+            pnlHizmetForm.Location = new Point(0, 308);
             pnlHizmetForm.Name = "pnlHizmetForm";
             pnlHizmetForm.Padding = new Padding(0, 8, 0, 0);
             pnlHizmetForm.Size = new Size(960, 84);
@@ -366,6 +401,7 @@ namespace TeknikServis.Ekranlar
             pnlSekme.Controls.Add(lblFiyatBaslik);
             pnlSekme.Controls.Add(btnSekmeHizmet);
             pnlSekme.Controls.Add(btnSekmeParca);
+            pnlSekme.Controls.Add(btnSekmeKargo);
             pnlSekme.Dock = DockStyle.Top;
             pnlSekme.Location = new Point(16, 8);
             pnlSekme.Name = "pnlSekme";
@@ -403,11 +439,274 @@ namespace TeknikServis.Ekranlar
             btnSekmeParca.Text = "Parça satış fiyatları";
             btnSekmeParca.Click += btnSekmeParca_Click;
             // 
+            // btnSekmeKargo
+            // 
+            btnSekmeKargo.Location = new Point(438, 3);
+            btnSekmeKargo.Name = "btnSekmeKargo";
+            btnSekmeKargo.Size = new Size(140, 32);
+            btnSekmeKargo.TabIndex = 2;
+            btnSekmeKargo.Text = "Kargo tarifesi";
+            btnSekmeKargo.Click += btnSekmeKargo_Click;
+            // 
+            // tabKargo
+            // 
+            tabKargo.Controls.Add(dgvKargo);
+            tabKargo.Controls.Add(pnlKargoForm);
+            tabKargo.Location = new Point(4, 24);
+            tabKargo.Name = "tabKargo";
+            tabKargo.Size = new Size(960, 394);
+            tabKargo.TabIndex = 2;
+            tabKargo.Text = "Kargo tarifesi";
+            // 
+            // dgvKargo
+            // 
+            dgvKargo.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvKargo.ColumnHeadersHeight = 34;
+            dgvKargo.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            dgvKargo.Dock = DockStyle.Fill;
+            dgvKargo.Location = new Point(0, 0);
+            dgvKargo.Name = "dgvKargo";
+            dgvKargo.RowTemplate.Height = 30;
+            dgvKargo.Size = new Size(960, 270);
+            dgvKargo.TabIndex = 0;
+            dgvKargo.CellClick += dgvKargo_CellClick;
+            dgvKargo.CellFormatting += dgvKargo_CellFormatting;
+            // 
+            // pnlKargoForm
+            // 
+            pnlKargoForm.AutoSize = true;
+            pnlKargoForm.Controls.Add(lblKargoAd);
+            pnlKargoForm.Controls.Add(txtKargoAd);
+            pnlKargoForm.Controls.Add(lblKargoKucuk);
+            pnlKargoForm.Controls.Add(nudKargoKucuk);
+            pnlKargoForm.Controls.Add(lblKargoBuyuk);
+            pnlKargoForm.Controls.Add(nudKargoBuyuk);
+            pnlKargoForm.Controls.Add(btnKargoEkle);
+            pnlKargoForm.Controls.Add(btnKargoGuncelle);
+            pnlKargoForm.Controls.Add(btnKargoSil);
+            pnlKargoForm.Controls.Add(btnKargoPasif);
+            pnlKargoForm.Controls.Add(btnKargoTemizle);
+            pnlKargoForm.Controls.Add(lblIban);
+            pnlKargoForm.Controls.Add(txtIban);
+            pnlKargoForm.Controls.Add(btnIbanKaydet);
+            pnlKargoForm.Dock = DockStyle.Bottom;
+            pnlKargoForm.Location = new Point(0, 270);
+            pnlKargoForm.Name = "pnlKargoForm";
+            pnlKargoForm.Padding = new Padding(0, 8, 0, 0);
+            pnlKargoForm.Size = new Size(960, 124);
+            pnlKargoForm.TabIndex = 1;
+            pnlKargoForm.SetFlowBreak(btnKargoTemizle, true);
+            // 
+            // lblKargoAd
+            // 
+            lblKargoAd.AutoSize = true;
+            lblKargoAd.Location = new Point(0, 16);
+            lblKargoAd.Margin = new Padding(0, 8, 4, 0);
+            lblKargoAd.Name = "lblKargoAd";
+            lblKargoAd.Size = new Size(43, 19);
+            lblKargoAd.TabIndex = 0;
+            lblKargoAd.Text = "Firma";
+            // 
+            // txtKargoAd
+            // 
+            txtKargoAd.Location = new Point(50, 13);
+            txtKargoAd.Margin = new Padding(3, 5, 12, 3);
+            txtKargoAd.MaxLength = 60;
+            txtKargoAd.Name = "txtKargoAd";
+            txtKargoAd.Size = new Size(200, 25);
+            txtKargoAd.TabIndex = 0;
+            // 
+            // lblKargoKucuk
+            // 
+            lblKargoKucuk.AutoSize = true;
+            lblKargoKucuk.Location = new Point(262, 16);
+            lblKargoKucuk.Margin = new Padding(0, 8, 4, 0);
+            lblKargoKucuk.Name = "lblKargoKucuk";
+            lblKargoKucuk.Size = new Size(110, 19);
+            lblKargoKucuk.TabIndex = 1;
+            lblKargoKucuk.Text = "Küçük paket (₺)";
+            // 
+            // nudKargoKucuk
+            // 
+            nudKargoKucuk.Location = new Point(379, 13);
+            nudKargoKucuk.Margin = new Padding(3, 5, 12, 3);
+            nudKargoKucuk.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
+            nudKargoKucuk.Name = "nudKargoKucuk";
+            nudKargoKucuk.Size = new Size(90, 25);
+            nudKargoKucuk.TabIndex = 1;
+            nudKargoKucuk.ThousandsSeparator = true;
+            // 
+            // lblKargoBuyuk
+            // 
+            lblKargoBuyuk.AutoSize = true;
+            lblKargoBuyuk.Location = new Point(481, 16);
+            lblKargoBuyuk.Margin = new Padding(0, 8, 4, 0);
+            lblKargoBuyuk.Name = "lblKargoBuyuk";
+            lblKargoBuyuk.Size = new Size(108, 19);
+            lblKargoBuyuk.TabIndex = 2;
+            lblKargoBuyuk.Text = "Büyük paket (₺)";
+            // 
+            // nudKargoBuyuk
+            // 
+            nudKargoBuyuk.Location = new Point(596, 13);
+            nudKargoBuyuk.Margin = new Padding(3, 5, 12, 3);
+            nudKargoBuyuk.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
+            nudKargoBuyuk.Name = "nudKargoBuyuk";
+            nudKargoBuyuk.Size = new Size(90, 25);
+            nudKargoBuyuk.TabIndex = 2;
+            nudKargoBuyuk.ThousandsSeparator = true;
+            // 
+            // btnKargoEkle
+            // 
+            btnKargoEkle.Location = new Point(701, 11);
+            btnKargoEkle.Name = "btnKargoEkle";
+            btnKargoEkle.Size = new Size(90, 32);
+            btnKargoEkle.TabIndex = 3;
+            btnKargoEkle.Tag = "vurgu";
+            btnKargoEkle.Text = "+ Ekle";
+            btnKargoEkle.Click += btnKargoEkle_Click;
+            // 
+            // btnKargoGuncelle
+            // 
+            btnKargoGuncelle.Location = new Point(797, 11);
+            btnKargoGuncelle.Name = "btnKargoGuncelle";
+            btnKargoGuncelle.Size = new Size(90, 32);
+            btnKargoGuncelle.TabIndex = 4;
+            btnKargoGuncelle.Text = "Güncelle";
+            btnKargoGuncelle.Click += btnKargoGuncelle_Click;
+            // 
+            // btnKargoSil
+            // 
+            btnKargoSil.Location = new Point(3, 49);
+            btnKargoSil.Name = "btnKargoSil";
+            btnKargoSil.Size = new Size(70, 32);
+            btnKargoSil.TabIndex = 5;
+            btnKargoSil.Text = "Sil";
+            btnKargoSil.Click += btnKargoSil_Click;
+            // 
+            // btnKargoPasif
+            // 
+            btnKargoPasif.Location = new Point(79, 49);
+            btnKargoPasif.Name = "btnKargoPasif";
+            btnKargoPasif.Size = new Size(100, 32);
+            btnKargoPasif.TabIndex = 6;
+            btnKargoPasif.Text = "Pasif yap";
+            btnKargoPasif.Click += btnKargoPasif_Click;
+            // 
+            // btnKargoTemizle
+            // 
+            btnKargoTemizle.Location = new Point(185, 49);
+            btnKargoTemizle.Name = "btnKargoTemizle";
+            btnKargoTemizle.Size = new Size(80, 32);
+            btnKargoTemizle.TabIndex = 7;
+            btnKargoTemizle.Text = "Temizle";
+            btnKargoTemizle.Click += btnKargoTemizle_Click;
+            // 
+            // lblIban
+            // 
+            lblIban.AutoSize = true;
+            lblIban.Location = new Point(0, 92);
+            lblIban.Margin = new Padding(0, 8, 4, 0);
+            lblIban.Name = "lblIban";
+            lblIban.Size = new Size(180, 19);
+            lblIban.TabIndex = 8;
+            lblIban.Text = "Havale/EFT için IBAN";
+            // 
+            // txtIban
+            // 
+            txtIban.Location = new Point(187, 89);
+            txtIban.Margin = new Padding(3, 5, 12, 3);
+            txtIban.MaxLength = 40;
+            txtIban.Name = "txtIban";
+            txtIban.Size = new Size(290, 25);
+            txtIban.TabIndex = 8;
+            // 
+            // btnIbanKaydet
+            // 
+            btnIbanKaydet.Location = new Point(492, 87);
+            btnIbanKaydet.Name = "btnIbanKaydet";
+            btnIbanKaydet.Size = new Size(120, 32);
+            btnIbanKaydet.TabIndex = 9;
+            btnIbanKaydet.Text = "IBAN'ı kaydet";
+            btnIbanKaydet.Click += btnIbanKaydet_Click;
+            // 
+            // pnlVeri
+            // 
+            pnlVeri.Controls.Add(pnlVeriIc);
+            pnlVeri.Dock = DockStyle.Bottom;
+            pnlVeri.Location = new Point(0, 612);
+            pnlVeri.Name = "pnlVeri";
+            pnlVeri.Padding = new Padding(16, 0, 16, 12);
+            pnlVeri.Size = new Size(1000, 68);
+            pnlVeri.TabIndex = 2;
+            // 
+            // pnlVeriIc
+            // 
+            pnlVeriIc.Controls.Add(lblVeriBaslik);
+            pnlVeriIc.Controls.Add(btnDemoSifirla);
+            pnlVeriIc.Controls.Add(lblYedek);
+            pnlVeriIc.Controls.Add(cmbYedek);
+            pnlVeriIc.Controls.Add(btnGeriYukle);
+            pnlVeriIc.Dock = DockStyle.Fill;
+            pnlVeriIc.Location = new Point(16, 0);
+            pnlVeriIc.Name = "pnlVeriIc";
+            pnlVeriIc.Size = new Size(968, 56);
+            pnlVeriIc.TabIndex = 0;
+            pnlVeriIc.Tag = "yuzey";
+            // 
+            // lblVeriBaslik
+            // 
+            lblVeriBaslik.AutoSize = true;
+            lblVeriBaslik.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
+            lblVeriBaslik.Location = new Point(12, 18);
+            lblVeriBaslik.Name = "lblVeriBaslik";
+            lblVeriBaslik.Size = new Size(95, 19);
+            lblVeriBaslik.TabIndex = 0;
+            lblVeriBaslik.Text = "Veri ve yedek";
+            // 
+            // btnDemoSifirla
+            // 
+            btnDemoSifirla.Location = new Point(124, 12);
+            btnDemoSifirla.Name = "btnDemoSifirla";
+            btnDemoSifirla.Size = new Size(180, 32);
+            btnDemoSifirla.TabIndex = 0;
+            btnDemoSifirla.Text = "Demo verisine sıfırla";
+            btnDemoSifirla.Click += btnDemoSifirla_Click;
+            // 
+            // lblYedek
+            // 
+            lblYedek.AutoSize = true;
+            lblYedek.Location = new Point(314, 18);
+            lblYedek.Name = "lblYedek";
+            lblYedek.Size = new Size(45, 19);
+            lblYedek.TabIndex = 1;
+            lblYedek.Tag = "soluk";
+            lblYedek.Text = "Yedek";
+            // 
+            // cmbYedek
+            // 
+            cmbYedek.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbYedek.FormattingEnabled = true;
+            cmbYedek.Location = new Point(362, 15);
+            cmbYedek.Name = "cmbYedek";
+            cmbYedek.Size = new Size(244, 25);
+            cmbYedek.TabIndex = 1;
+            // 
+            // btnGeriYukle
+            // 
+            btnGeriYukle.Location = new Point(612, 12);
+            btnGeriYukle.Name = "btnGeriYukle";
+            btnGeriYukle.Size = new Size(120, 32);
+            btnGeriYukle.TabIndex = 2;
+            btnGeriYukle.Text = "Geri yükle";
+            btnGeriYukle.Click += btnGeriYukle_Click;
+            // 
             // AyarlarEkrani
             // 
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             Controls.Add(pnlFiyat);
+            Controls.Add(pnlVeri);
             Controls.Add(pnlUstBosluk);
             Font = new Font("Segoe UI", 10F);
             Name = "AyarlarEkrani";
@@ -431,6 +730,16 @@ namespace TeknikServis.Ekranlar
             ((System.ComponentModel.ISupportInitialize)dgvParca).EndInit();
             pnlSekme.ResumeLayout(false);
             pnlSekme.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)nudKargoBuyuk).EndInit();
+            ((System.ComponentModel.ISupportInitialize)nudKargoKucuk).EndInit();
+            pnlKargoForm.ResumeLayout(false);
+            pnlKargoForm.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvKargo).EndInit();
+            tabKargo.ResumeLayout(false);
+            tabKargo.PerformLayout();
+            pnlVeri.ResumeLayout(false);
+            pnlVeriIc.ResumeLayout(false);
+            pnlVeriIc.PerformLayout();
             ResumeLayout(false);
         }
 
@@ -440,9 +749,9 @@ namespace TeknikServis.Ekranlar
         private Panel pnlGenel;
         private Label lblGenelBaslik;
         private Label lblGaranti;
-        private NumericUpDown nudGaranti;
+        private TeknikServis.Siniflar.SayiKutusu nudGaranti;
         private Label lblUcretInceleme;
-        private NumericUpDown nudInceleme;
+        private TeknikServis.Siniflar.SayiKutusu nudInceleme;
         private Button btnAyarKaydet;
         private Label lblDurum;
         private CheckBox chkKatalog;
@@ -451,6 +760,24 @@ namespace TeknikServis.Ekranlar
         private Label lblFiyatBaslik;
         private Button btnSekmeHizmet;
         private Button btnSekmeParca;
+        private Button btnSekmeKargo;
+        private TabPage tabKargo;
+        private DataGridView dgvKargo;
+        private FlowLayoutPanel pnlKargoForm;
+        private Label lblKargoAd;
+        private TextBox txtKargoAd;
+        private Label lblKargoKucuk;
+        private TeknikServis.Siniflar.SayiKutusu nudKargoKucuk;
+        private Label lblKargoBuyuk;
+        private TeknikServis.Siniflar.SayiKutusu nudKargoBuyuk;
+        private Button btnKargoEkle;
+        private Button btnKargoGuncelle;
+        private Button btnKargoSil;
+        private Button btnKargoPasif;
+        private Button btnKargoTemizle;
+        private Label lblIban;
+        private TextBox txtIban;
+        private Button btnIbanKaydet;
         private TabControl tabFiyat;
         private TabPage tabHizmet;
         private DataGridView dgvHizmet;
@@ -460,7 +787,7 @@ namespace TeknikServis.Ekranlar
         private Label lblHizmet;
         private TextBox txtHizmet;
         private Label lblUcret;
-        private NumericUpDown nudUcret;
+        private TeknikServis.Siniflar.SayiKutusu nudUcret;
         private Button btnEkle;
         private Button btnGuncelle;
         private Button btnSil;
@@ -468,5 +795,12 @@ namespace TeknikServis.Ekranlar
         private TabPage tabParca;
         private DataGridView dgvParca;
         private Label lblParcaNot;
+        private Panel pnlVeri;
+        private Panel pnlVeriIc;
+        private Label lblVeriBaslik;
+        private Button btnDemoSifirla;
+        private Label lblYedek;
+        private ComboBox cmbYedek;
+        private Button btnGeriYukle;
     }
 }

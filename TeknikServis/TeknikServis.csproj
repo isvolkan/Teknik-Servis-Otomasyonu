@@ -9,10 +9,25 @@
     <RootNamespace>TeknikServis</RootNamespace>
     <AssemblyName>TeknikServis</AssemblyName>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <ApplicationIcon>logo.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <!-- Senaryo testleri internal test kancalarını (Goc adımları, Hazirla hata enjeksiyonu) kullanır -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Senaryo" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.34" />
+  </ItemGroup>
+
+  <!-- Ekranların kod parçaları: Visual Studio bunları ayrı form sanıp boş tasarım açmasın -->
+  <ItemGroup>
+    <Compile Update="Ekranlar\ServisDetayi.Akis.cs" DependentUpon="ServisDetayi.cs" SubType="Code" />
+    <Compile Update="Ekranlar\ServisDetayi.Duzeltme.cs" DependentUpon="ServisDetayi.cs" SubType="Code" />
+    <Compile Update="Ekranlar\ServisDetayi.Garanti.cs" DependentUpon="ServisDetayi.cs" SubType="Code" />
+    <Compile Update="Ekranlar\ServisDetayi.UzunMetin.cs" DependentUpon="ServisDetayi.cs" SubType="Code" />
+    <Compile Update="Ekranlar\Profilim.Yerlesim.cs" DependentUpon="Profilim.cs" SubType="Code" />
   </ItemGroup>
 
   <!-- Görsel kataloğu exe'ye gömülür (katalog/ mantıksal adıyla); açılışta Fotograflar/katalog/ altına çıkarılır -->

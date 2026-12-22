@@ -6,6 +6,8 @@ namespace TeknikServis.Formlar
     public partial class Acilis : Form
     {
         private bool kapandi;
+        private readonly Bitmap logo;   // etikete atanan görsel: kendi başvurumuzdan Dispose edilir
+        private readonly Icon simge;    // pencere simgesi (Form.Icon boşsa ortak DefaultIcon döner, ona dokunulmaz)
 
         /// <summary>Bekleme sırasında form kapatıldıysa artık dokunulmaz.</summary>
         private bool Kapandi => kapandi || IsDisposed;
@@ -13,8 +15,12 @@ namespace TeknikServis.Formlar
         public Acilis()
         {
             InitializeComponent();
-            lblIkon.Font = Tema.IkonFontu(36F);
-            lblIkon.Text = Ikon.Arac;
+            lblIkon.Text = "";
+            logo = Logo.Bitmap(LogicalToDeviceUnits(80));
+            lblIkon.Image = logo;
+            simge = Logo.Simge();
+            Icon = simge;
+            Disposed += (_, _) => { lblIkon.Image = null; logo.Dispose(); simge.Dispose(); };
             Tema.Uygula(this);
             BackColor = Tema.Yuzey;
         }
@@ -36,12 +42,15 @@ namespace TeknikServis.Formlar
                 lblDurum.Text = "Hazır";
                 await bekleme;
                 if (Kapandi) return;
+                if (Veritabani.AcilisBildirimi != null)
+                    MessageBox.Show(this, Veritabani.AcilisBildirimi, "TeknikServis Pro", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 DialogResult = DialogResult.OK;
             }
             catch (Exception ex)
             {
+                HataBildirimi.Gunlukle(ex);
                 if (Kapandi) return;
-                MessageBox.Show("Veritabanı hazırlanamadı:\n" + ex.Message, "TeknikServis Pro",
+                MessageBox.Show("Veritabanı hazırlanamadı:\n" + HataBildirimi.Cevir(ex), "TeknikServis Pro",
                                 MessageBoxButtons.OK, MessageBoxIcon.Error);
                 DialogResult = DialogResult.Cancel;
             }

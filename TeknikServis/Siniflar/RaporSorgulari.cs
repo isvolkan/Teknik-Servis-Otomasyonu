@@ -9,7 +9,7 @@ namespace TeknikServis.Siniflar
     /// </summary>
     public static class RaporSorgulari
     {
-        private static readonly CultureInfo Turkce = new CultureInfo("tr-TR");
+        private static readonly CultureInfo Turkce = Yardimci.Turkce;
 
         private const string Kapali = "('" + Durumlar.TeslimEdildi + "','" + Durumlar.IadeEdildi + "')";
 
@@ -20,6 +20,11 @@ namespace TeknikServis.Siniflar
 
         public static decimal Ciro(DateTime bas, DateTime son) => Convert.ToDecimal(Veritabani.Deger(
             "SELECT IFNULL(SUM(Tutar), 0) FROM Odemeler WHERE OdemeTarihi >= @b AND OdemeTarihi < @s", Aralik(bas, son)));
+
+        /// <summary>Dönemde alınan kargo ücretleri (Odemeler.Kalem = 'Kargo'); Ciro'nun içindedir, ayrı satırda gösterilir.</summary>
+        public static decimal KargoCirosu(DateTime bas, DateTime son) => Convert.ToDecimal(Veritabani.Deger(
+            "SELECT IFNULL(SUM(Tutar), 0) FROM Odemeler WHERE Kalem = @k AND OdemeTarihi >= @b AND OdemeTarihi < @s",
+            Aralik(bas, son).Append(("@k", (object)OdemeKalemi.Kargo)).ToArray()));
 
         /// <summary>Teslim edilen tüm kayıtlarda gelişten teslime ortalama gün; hiç yoksa null.</summary>
         public static double? OrtalamaTamirGunu()
@@ -80,23 +85,30 @@ namespace TeknikServis.Siniflar
             t.Columns.Add("Kayıt", typeof(int));
             t.Columns.Add("Teslim edilen", typeof(int));
             t.Columns.Add("İade", typeof(int));
+            ParaSutunu(t, "Servis (₺)");
+            ParaSutunu(t, "Kargo (₺)"); // kargo ücreti ayrı satır
             ParaSutunu(t, "Ciro (₺)");
 
+            // Ay ay ayrı sorgu yerine tablo başına tek gruplu sorgu; uzun aralıkta da hızlı
+            var kayitlar = AyaGore("GelisTarihi", "COUNT(*)", "ServisKayitlari", ilk, son);
+            var teslimler = AyaGore("TeslimTarihi", "COUNT(*)", "ServisKayitlari WHERE Durum = '" + Durumlar.TeslimEdildi + "'", ilk, son);
+            var iadeler = AyaGore("TeslimTarihi", "COUNT(*)", "ServisKayitlari WHERE Durum = '" + Durumlar.IadeEdildi + "'", ilk, son);
+            var cirolar = AyaGore("OdemeTarihi", "SUM(Tutar)", "Odemeler", ilk, son);
+            var kargolar = AyaGore("OdemeTarihi", "SUM(Tutar)", "Odemeler WHERE Kalem = '" + OdemeKalemi.Kargo + "'", ilk, son);
+
             int kayit = 0, teslim = 0, iade = 0;
-            decimal ciro = 0;
+            decimal ciro = 0, kargo = 0;
             for (var ay = new DateTime(ilk.Year, ilk.Month, 1); ay < son; ay = ay.AddMonths(1))
             {
-                // Ayın seçilen aralık içinde kalan bölümü
-                var b = ay > ilk ? ay : ilk;
-                var s = ay.AddMonths(1) < son ? ay.AddMonths(1) : son;
-                int k = KayitSayisi(b, s);
-                int te = TeslimSayisi(Durumlar.TeslimEdildi, b, s);
-                int ia = TeslimSayisi(Durumlar.IadeEdildi, b, s);
-                decimal c = Ciro(b, s);
-                t.Rows.Add(ay.ToString("MMMM yyyy", Turkce), k, te, ia, c);
-                kayit += k; teslim += te; iade += ia; ciro += c;
+                string anahtar = ay.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+                int k = (int)kayitlar.GetValueOrDefault(anahtar);
+                int te = (int)teslimler.GetValueOrDefault(anahtar);
+                int ia = (int)iadeler.GetValueOrDefault(anahtar);
+                decimal c = cirolar.GetValueOrDefault(anahtar), kg = kargolar.GetValueOrDefault(anahtar);
+                t.Rows.Add(ay.ToString("MMMM yyyy", Turkce), k, te, ia, c - kg, kg, c);
+                kayit += k; teslim += te; iade += ia; ciro += c; kargo += kg;
             }
-            t.Rows.Add("TOPLAM", kayit, teslim, iade, ciro);
+            t.Rows.Add("TOPLAM", kayit, teslim, iade, ciro - kargo, kargo, ciro);
             return t;
         }
 
@@ -117,8 +129,9 @@ namespace TeknikServis.Siniflar
                 "SUM(CASE WHEN s.Durum = @d AND s.TeslimTarihi >= @b AND s.TeslimTarihi < @s THEN 1 ELSE 0 END) AS Biten, " +
                 "AVG(CASE WHEN s.Durum = @d AND s.TeslimTarihi >= @b AND s.TeslimTarihi < @s " +
                 "         THEN julianday(s.TeslimTarihi) - julianday(s.GelisTarihi) END) AS OrtGun, " +
+                // Kargo ücreti teknisyenin işi değildir; teknisyen cirosuna yalnız servis kalemi girer
                 "(SELECT IFNULL(SUM(o.Tutar), 0) FROM Odemeler o JOIN ServisKayitlari x ON x.ServisID = o.ServisID " +
-                "  WHERE x.TeknisyenID = k.KullaniciID AND o.OdemeTarihi >= @b AND o.OdemeTarihi < @s) AS Ciro " +
+                "  WHERE x.TeknisyenID = k.KullaniciID AND o.Kalem = 'Servis' AND o.OdemeTarihi >= @b AND o.OdemeTarihi < @s) AS Ciro " +
                 "FROM Kullanicilar k LEFT JOIN ServisKayitlari s ON s.TeknisyenID = k.KullaniciID " +
                 "WHERE k.Rol = 'Teknisyen' OR s.ServisID IS NOT NULL " +
                 "GROUP BY k.KullaniciID ORDER BY Biten DESC, Gelen DESC, k.AdSoyad",
@@ -152,7 +165,7 @@ namespace TeknikServis.Siniflar
             return t;
         }
 
-        /// <summary>"Verildi" durumundaki talepler = kullanılan parçalar. Tutar güncel fiyatladır.</summary>
+        /// <summary>"Verildi" durumundaki talepler = kullanılan parçalar. Tutar, parçanın verildiği andaki fiyatladır.</summary>
         public static DataTable ParcaKullanimi(DateTime bas, DateTime bitis)
         {
             var t = new DataTable();
@@ -164,8 +177,8 @@ namespace TeknikServis.Siniflar
             t.Columns.Add("Kalan stok", typeof(int));
 
             var sonuc = Veritabani.Tablo(
-                "SELECT p.ParcaAdi, tr.TurAdi || '' AS TurAdi, SUM(pt.Adet) AS Adet, SUM(pt.Adet * p.SatisFiyati) AS Satis, " +
-                "SUM(pt.Adet * p.AlisFiyati) AS Alis, p.StokMiktari FROM ParcaTalepleri pt " +
+                "SELECT p.ParcaAdi, tr.TurAdi || '' AS TurAdi, SUM(pt.Adet) AS Adet, SUM(pt.Adet * pt.BirimSatis) AS Satis, " +
+                "SUM(pt.Adet * pt.BirimAlis) AS Alis, p.StokMiktari FROM ParcaTalepleri pt " +
                 "JOIN Parcalar p ON p.ParcaID = pt.ParcaID JOIN CihazTurleri tr ON tr.TurID = p.TurID " +
                 "WHERE pt.Durum = 'Verildi' AND pt.SonucTarihi >= @b AND pt.SonucTarihi < @s " +
                 "GROUP BY p.ParcaID ORDER BY Adet DESC, p.ParcaAdi",
@@ -178,9 +191,11 @@ namespace TeknikServis.Siniflar
 
         // ---------------- Yardımcılar ----------------
 
-        private static int TeslimSayisi(string durum, DateTime bas, DateTime son) => Convert.ToInt32(Veritabani.Deger(
-            "SELECT COUNT(*) FROM ServisKayitlari WHERE Durum = @d AND TeslimTarihi >= @b AND TeslimTarihi < @s",
-            ("@d", durum), ("@b", Metin(bas)), ("@s", Metin(son))));
+        // [bas, son) aralığında ay ("2026-12") → değer; kaynak, tablo adı ve varsa WHERE koşuludur
+        private static Dictionary<string, decimal> AyaGore(string tarih, string deger, string kaynak, DateTime bas, DateTime son) =>
+            Veritabani.Tablo($"SELECT substr({tarih}, 1, 7) AS Ay, {deger} AS Deger FROM {kaynak} " +
+                             $"{(kaynak.Contains("WHERE") ? "AND" : "WHERE")} {tarih} >= @b AND {tarih} < @s GROUP BY Ay", Aralik(bas, son))
+                .Rows.Cast<DataRow>().ToDictionary(r => (string)r["Ay"], r => Convert.ToDecimal(r["Deger"]));
 
         private static void ParaSutunu(DataTable t, string ad) =>
             t.Columns.Add(ad, typeof(decimal)).ExtendedProperties["para"] = true;

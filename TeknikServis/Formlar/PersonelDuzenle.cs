@@ -1,3 +1,4 @@
+using System.Data;
 using TeknikServis.Siniflar;
 
 namespace TeknikServis.Formlar
@@ -6,12 +7,16 @@ namespace TeknikServis.Formlar
     public partial class PersonelDuzenle : Form
     {
         private readonly int? duzenlenenId;
+        private string eskiAd, eskiKullanici;
         private string eskiFoto;     // kayıtlı dosya adı
         private string yeniFotoYolu; // seçilen, henüz kopyalanmamış dosya
         private Image onizleme;
 
         /// <summary>Kaydedilen personelin kimliği.</summary>
         public int KullaniciId { get; private set; }
+
+        private DataRow acilis; // düzenlenen kaydın pencere açılırken okunan satırı
+        private Alan[] ilkAlanlar;
 
         public PersonelDuzenle() : this(null) { }
 
@@ -41,15 +46,16 @@ namespace TeknikServis.Formlar
                     DialogResult = DialogResult.Cancel;
                     return;
                 }
-                var r = t.Rows[0];
-                txtAd.Text = (string)r["AdSoyad"];
-                txtKullanici.Text = (string)r["KullaniciAdi"];
+                var r = acilis = t.Rows[0];
+                txtAd.Text = eskiAd = (string)r["AdSoyad"];
+                txtKullanici.Text = eskiKullanici = (string)r["KullaniciAdi"];
                 cmbRol.SelectedIndex = (int)Enum.Parse<Rol>((string)r["Rol"]);
                 txtTelefon.Text = r["Telefon"] as string ?? "";
                 eskiFoto = r["FotoDosya"] as string;
                 onizleme = MudurFoto.Yukle(eskiFoto);
                 // Müdür kendi rolünü değiştirip yetkisiz kalmasın
                 cmbRol.Enabled = duzenlenenId.Value != Oturum.Id;
+                ilkAlanlar = Alanlar(eskiFoto);
             }
 
             // Baş harf ve rol rengi yazdıkça güncellensin
@@ -58,6 +64,13 @@ namespace TeknikServis.Formlar
             SifreAlanlariniAyarla();
             Tema.Uygula(this);
         }
+
+        private Alan[] Alanlar(string foto) => new Alan[]
+        {
+            new("AdSoyad", "Ad soyad", GirdiDenetimi.Temizle(txtAd.Text)), new("KullaniciAdi", "Kullanıcı adı", GirdiDenetimi.Temizle(txtKullanici.Text)),
+            new("Rol", "Rol", ((Rol)cmbRol.SelectedIndex).ToString()), new("Telefon", "Telefon", GirdiDenetimi.Temizle(txtTelefon.Text)),
+            new("FotoDosya", "Fotoğraf", foto, true)
+        };
 
         private void SifreAlanlariniAyarla()
         {
@@ -92,50 +105,67 @@ namespace TeknikServis.Formlar
 
         private void btnKaydet_Click(object sender, EventArgs e)
         {
-            string ad = txtAd.Text.Trim();
-            string kullanici = txtKullanici.Text.Trim();
-            string telefon = txtTelefon.Text.Trim();
+            string ad = GirdiDenetimi.Temizle(txtAd.Text);
+            string kullanici = GirdiDenetimi.Temizle(txtKullanici.Text);
+            string telefon = GirdiDenetimi.Temizle(txtTelefon.Text);
             bool sifreYazilacak = duzenlenenId == null || chkSifirla.Checked;
 
             if (ad.Length == 0 || kullanici.Length == 0) { Uyar("Ad soyad ve kullanıcı adı boş olamaz."); return; }
-            if (sifreYazilacak && txtSifre.Text.Length < 4) { Uyar("Şifre en az 4 karakter olmalı."); return; }
+            string girdiHatasi = GirdiDenetimi.AdHatasi(ad, eskiAd) ?? GirdiDenetimi.TelefonHatasi(telefon)
+                ?? GirdiDenetimi.UzunlukHatasi("Kullanıcı adı", kullanici, GirdiDenetimi.AdSiniri, eskiKullanici)
+                ?? (sifreYazilacak ? GirdiDenetimi.SifreHatasi(txtSifre.Text) : null);
+            if (girdiHatasi != null) { Uyar(girdiHatasi); return; }
             if (sifreYazilacak && txtSifre.Text != txtSifreTekrar.Text) { Uyar("Şifreler aynı değil."); return; }
 
-            long ayni = Convert.ToInt64(Veritabani.Deger(
-                "SELECT COUNT(*) FROM Kullanicilar WHERE KullaniciAdi = @ka COLLATE NOCASE AND KullaniciID <> @id",
-                ("@ka", kullanici), ("@id", duzenlenenId ?? 0)));
-            if (ayni > 0) { Uyar("Bu kullanıcı adı başka bir personelde kayıtlı."); return; }
+            if (kullanici != eskiKullanici && GirdiDenetimi.KullaniciAdiAlindi("Kullanicilar", kullanici, duzenlenenId ?? 0))
+            {
+                Uyar("Bu kullanıcı adı başka bir personelde kayıtlı.");
+                return;
+            }
+
+            var yeniRol = (Rol)cmbRol.SelectedIndex;
+            IsAktarimi aktarim = null;
+            if (duzenlenenId is int id && acilis["Rol"] as string == Rol.Teknisyen.ToString() && yeniRol != Rol.Teknisyen &&
+                !IsAktar.Sor(this, id, ad, out aktarim)) return;
 
             string foto = eskiFoto;
+            string kopya = null; // yalnız bu kayıt için kopyalanan dosya (hata olursa silinir)
             if (yeniFotoYolu != null)
             {
-                try { foto = MudurFoto.Kopyala(yeniFotoYolu, "personel"); }
-                catch (Exception h) when (h is IOException or UnauthorizedAccessException)
+                try { foto = kopya = MudurFoto.Kopyala(yeniFotoYolu, "personel"); }
+                catch (InvalidOperationException h)
                 {
-                    Uyar("Fotoğraf kopyalanamadı: " + h.Message);
+                    Uyar(h.Message);
                     return;
                 }
             }
 
-            string rol = ((Rol)cmbRol.SelectedIndex).ToString();
-            if (duzenlenenId == null)
+            try
             {
-                KullaniciId = (int)Veritabani.Ekle(
-                    "INSERT INTO Kullanicilar (AdSoyad, KullaniciAdi, SifreHash, Rol, Telefon, FotoDosya, TemaKoyu, AktifMi, KayitTarihi) " +
-                    "VALUES (@ad, @ka, @s, @r, @t, @f, 0, 1, @kt)",
-                    ("@ad", ad), ("@ka", kullanici), ("@s", Guvenlik.Ozet(txtSifre.Text)), ("@r", rol),
-                    ("@t", telefon), ("@f", foto), ("@kt", Yardimci.VeritabaniTarihi(DateTime.Now)));
+                if (duzenlenenId == null)
+                {
+                    KullaniciId = (int)Yazma.Ekle(
+                        "INSERT INTO Kullanicilar (AdSoyad, KullaniciAdi, SifreHash, Rol, Telefon, FotoDosya, TemaKoyu, AktifMi, KayitTarihi) " +
+                        "VALUES (@ad, @ka, @s, @r, @t, @f, 0, 1, @kt)",
+                        ("@ad", ad), ("@ka", kullanici), ("@s", Guvenlik.Ozet(txtSifre.Text)), ("@r", yeniRol.ToString()),
+                        ("@t", telefon), ("@f", foto), ("@kt", Yardimci.VeritabaniTarihi(DateTime.Now)));
+                }
+                else
+                {
+                    KullaniciId = duzenlenenId.Value;
+                    var degisen = Yazma.Degisen(ilkAlanlar, Alanlar(foto), acilis);
+                    if (sifreYazilacak)
+                        degisen = degisen.Append(new Alan("SifreHash", "Şifre", Guvenlik.Ozet(txtSifre.Text), true)).ToArray();
+                    ServisIslemleri.PersonelGuncelle(KullaniciId, degisen, aktarim);
+                }
             }
-            else
+            catch (Exception h)
             {
-                KullaniciId = duzenlenenId.Value;
-                Veritabani.Calistir(
-                    "UPDATE Kullanicilar SET AdSoyad = @ad, KullaniciAdi = @ka, Rol = @r, Telefon = @t, FotoDosya = @f " +
-                    "WHERE KullaniciID = @id",
-                    ("@ad", ad), ("@ka", kullanici), ("@r", rol), ("@t", telefon), ("@f", foto), ("@id", KullaniciId));
-                if (sifreYazilacak)
-                    Veritabani.Calistir("UPDATE Kullanicilar SET SifreHash = @s WHERE KullaniciID = @id",
-                                        ("@s", Guvenlik.Ozet(txtSifre.Text)), ("@id", KullaniciId));
+                if (kopya != null)
+                    try { DosyaIslemleri.Sil(Path.Combine(Veritabani.FotoKlasoru, kopya)); } catch { /* önemsiz */ }
+                if (h is not InvalidOperationException) throw;
+                Uyar(HataBildirimi.Cevir(h));
+                return;
             }
 
             DialogResult = DialogResult.OK;

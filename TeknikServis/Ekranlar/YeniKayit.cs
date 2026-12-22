@@ -22,13 +22,34 @@ namespace TeknikServis.Ekranlar
             fotoKutulari = new[] { picFoto1, picFoto2, picFoto3, picFoto4 };
             FotoKutusu.YerTutucu(picModel, "Model görseli yok");
             foreach (var kutu in fotoKutulari) FotoKutusu.YerTutucu(kutu, "+");
+            cmbMusteri.TextChanged += (s, e) => CihazlariDoldur();
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            if (btnYeniModel != null) ModelSatiriniYerlestir();
+        }
+
+        // Dar pencerede düğme kısalır, model listesi 100 pikselin altına inmez. Sağ kenar üstteki düğmeden alınır:
+        // satırın kendi eski konumu, ekran son boyunu almadan hesaplanmış olabilir.
+        private void ModelSatiriniYerlestir()
+        {
+            int sag = btnYeniMusteri.Right, bosluk = LogicalToDeviceUnits(6);
+            bool dar = sag - LogicalToDeviceUnits(104) - bosluk - cmbModel.Left < LogicalToDeviceUnits(100);
+            btnYeniModel.Text = dar ? "+ Model" : "+ Yeni model";
+            btnYeniModel.Width = LogicalToDeviceUnits(dar ? 78 : 104);
+            btnYeniModel.Left = sag - btnYeniModel.Width;
+            cmbModel.Width = btnYeniModel.Left - bosluk - cmbModel.Left;
         }
 
         private void YeniKayit_Load(object sender, EventArgs e)
         {
             if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
+            Yardimci.TabloBicimle(dgvCihazlar);
             MusterileriDoldur();
             TurleriDoldur();
+            GelisFirmalariniDoldur();
 
             Doldur(lstTeknisyen.Items,
                 "SELECT k.KullaniciID AS Id, k.AdSoyad || '' AS Ad, " +
@@ -131,6 +152,13 @@ namespace TeknikServis.Ekranlar
             pnlGaranti.Visible = false;
             string seri = txtSeriNo.Text.Trim();
             if (seri.Length == 0) return;
+            if (SeriNoKurali.Hata(seri) is { } kuralHatasi)
+            {
+                SeritGoster(kuralHatasi, Tema.Zemin, Tema.Hata);
+                return;
+            }
+            string fark = secilenSeri != null && !string.Equals(seri, secilenSeri, StringComparison.OrdinalIgnoreCase)
+                ? $"Seri no, seçilen cihazdan farklı ({secilenSeri})." : null;
 
             // Daha önce gelen cihazsa tür/marka/model (ve boşsa müşteri) otomatik seçilir
             var t = Veritabani.Tablo(
@@ -145,13 +173,71 @@ namespace TeknikServis.Ekranlar
                     Sec(cmbMusteri, m => m.Id == Convert.ToInt64(r["MusteriID"]));
             }
 
-            if (KabulIslemleri.SurenGaranti(seri) is not { } g) return;
-            var (zemin, yazi) = Tema.DurumRengi(Durumlar.TeklifBekliyor); // sarı şerit
+            var g = GarantiIslemleri.SonGaranti(seri);
+            if (g == null)
+            {
+                if (fark != null) SeritGoster(fark, Tema.DurumRengi(Durumlar.TeklifBekliyor));
+                return;
+            }
+            string metin = g.Suruyor
+                ? $"Garanti adayı · önceki işlem: {g.Islem} · fiş {g.FisNo} · bitiş {Yardimci.Tarih(g.Bitis)}"
+                : $"Garanti {Yardimci.Tarih(g.Bitis)}'{BulunmaEki(g.Bitis.Year)} bitti";
+            var renk = g.Suruyor || fark != null ? Tema.DurumRengi(Durumlar.TeklifBekliyor) : (Tema.Zemin, Tema.Soluk); // süren garantide sarı şerit
+            SeritGoster(fark == null ? metin : $"{fark} {metin}", renk);
+        }
+
+        private void SeritGoster(string metin, (Color zemin, Color yazi) renk) => SeritGoster(metin, renk.zemin, renk.yazi);
+
+        private void SeritGoster(string metin, Color zemin, Color yazi)
+        {
             pnlGaranti.BackColor = lblGaranti.BackColor = zemin;
             lblGaranti.ForeColor = yazi;
-            lblGaranti.Text = $"Garantide: bu seri no {Yardimci.Tarih(g.teslim)} tarihinde teslim edildi, " +
-                              $"garanti {Yardimci.Tarih(g.bitis)} tarihine kadar.";
+            lblGaranti.Text = metin;
+            ipucu ??= new ToolTip();
+            ipucu.SetToolTip(lblGaranti, metin); // uzun metin şeride sığmazsa
             pnlGaranti.Visible = true;
+        }
+
+        // Yılın okunuşuna göre "'de/'da/'te" eki
+        private static string BulunmaEki(int yil) => new[] { "da", "de", "de", "te", "te", "te", "da", "de", "de", "da" }[yil % 10];
+
+        // ---------- müşterinin eski cihazları ----------
+
+        private long cihazMusterisi;
+        private string secilenSeri; // listeden seçilen garantili cihazın seri no'su
+        private ToolTip ipucu;
+
+        private void CihazlariDoldur()
+        {
+            long musteri = SeciliMusteri()?.Id ?? 0;
+            if (musteri == cihazMusterisi) return;
+            cihazMusterisi = musteri;
+            secilenSeri = null;
+            dgvCihazlar.Rows.Clear();
+            var t = Veritabani.Tablo(
+                "SELECT c.SeriNo || '' AS SeriNo, mo.ModelID + 0 AS ModelID, mo.TurID + 0 AS TurID, mo.Marka || '' AS Marka, " +
+                "mo.ModelAdi || '' AS ModelAdi, COALESCE(MAX(s.GelisTarihi), '') || '' AS Son FROM Cihazlar c " +
+                "JOIN Modeller mo ON mo.ModelID = c.ModelID LEFT JOIN ServisKayitlari s ON s.CihazID = c.CihazID " +
+                "WHERE c.MusteriID = @m GROUP BY c.CihazID ORDER BY Son DESC", ("@m", musteri));
+            foreach (DataRow r in t.Rows)
+            {
+                var garanti = GarantiIslemleri.SonGaranti((string)r["SeriNo"]);
+                string son = (string)r["Son"] == "" ? "-" : Yardimci.Tarih(KabulIslemleri.TarihOku(r["Son"]));
+                string durum = garanti == null ? "garanti yok" : garanti.Suruyor ? "garanti devam" : "garanti bitti";
+                int i = dgvCihazlar.Rows.Add($"{r["Marka"]} {r["ModelAdi"]}\n{r["SeriNo"]}", $"{son}\n{durum}");
+                dgvCihazlar.Rows[i].Tag = r;
+            }
+            dgvCihazlar.ClearSelection();
+        }
+
+        private void dgvCihazlar_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || dgvCihazlar.Rows[e.RowIndex].Tag is not DataRow r) return;
+            txtSeriNo.Text = (string)r["SeriNo"];
+            secilenSeri = GarantiIslemleri.SonGaranti(txtSeriNo.Text)?.Suruyor == true ? txtSeriNo.Text.Trim() : null;
+            txtSeriNo_Leave(txtSeriNo, EventArgs.Empty);
+            // Aynı seri no başka modelde de kayıtlı olabilir: tıklanan satırın modeli geçerli
+            ModelSec(Convert.ToInt64(r["TurID"]), (string)r["Marka"], Convert.ToInt64(r["ModelID"]));
         }
 
         // ---------- fotoğraflar, geliş şekli ----------
@@ -167,15 +253,61 @@ namespace TeknikServis.Ekranlar
             {
                 using var pencere = new OpenFileDialog { Filter = FotoKutusu.DosyaSuzgeci, Multiselect = true };
                 if (pencere.ShowDialog(this) != DialogResult.OK) return;
-                fotolar.AddRange(pencere.FileNames.Take(4 - fotolar.Count));
+                var secilenler = pencere.FileNames.Take(4 - fotolar.Count).Select(yol => (yol, hata: FotoKabul.Hata(yol))).ToList();
+                fotolar.AddRange(secilenler.Where(s => s.hata == null).Select(s => s.yol));
+                if (secilenler.Any(s => s.hata != null))
+                    MessageBox.Show(this, string.Join("\n", secilenler.Where(s => s.hata != null).Select(s => s.hata)), "Yeni kayıt",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             for (int i = 0; i < fotoKutulari.Length; i++)
                 FotoKutusu.Goster(fotoKutulari[i], i < fotolar.Count ? fotolar[i] : null);
         }
 
-        private void rdoKargo_CheckedChanged(object sender, EventArgs e) => txtKargo.Enabled = rdoKargo.Checked;
+        #region Geliş kargo
+        // Yalnız aktif firmalar seçilebilir (pasif firma gelişte kullanılmaz)
+        private void GelisFirmalariniDoldur()
+        {
+            cmbGelisFirma.Items.Clear();
+            foreach (var f in KargoFirmalari.Listele(yalnizAktif: true))
+                cmbGelisFirma.Items.Add(new ListeOgesi(f.FirmaId, f.Ad));
+        }
+
+        private void rdoKargo_CheckedChanged(object sender, EventArgs e)
+        {
+            txtKargo.Enabled = cmbGelisFirma.Enabled = rdoKargo.Checked;
+            if (rdoKargo.Checked && cmbGelisFirma.SelectedIndex < 0 && cmbGelisFirma.Items.Count == 1)
+                cmbGelisFirma.SelectedIndex = 0;
+        }
+        #endregion
 
         // ---------- kaydetme ----------
+
+        /// <summary>Kaydetmeden önceki denetim: bütün eksikler ve seri no kuralı tek iletide; sorun yoksa null.</summary>
+        public string GirisHatasi()
+        {
+            string seri = txtSeriNo.Text.Trim();
+            var eksikler = new (bool yok, string ad)[]
+            {
+                (SeciliMusteri() == null, "müşteri"),
+                (cmbModel.SelectedItem == null, "tür / marka / model"),
+                (seri.Length == 0, "seri no"),
+                (GirdiDenetimi.Bos(txtAriza.Text), "arıza"),
+                (lstTeknisyen.SelectedItem == null, "teknisyen"),
+                (rdoKargo.Checked && cmbGelisFirma.SelectedIndex < 0, "kargo firması"),
+            }.Where(a => a.yok).Select(a => a.ad).ToList();
+
+            var iletiler = new List<string>();
+            if (eksikler.Count > 0) iletiler.Add($"Eksik bilgi: {string.Join(", ", eksikler)}.");
+            if (seri.Length > 0 && SeriNoKurali.Hata(seri) is { } kuralHatasi) iletiler.Add(kuralHatasi);
+            return iletiler.Count > 0 ? string.Join("\n", iletiler) : null;
+        }
+
+        /// <summary>Kaydedilmemiş girdi var mı (Vazgeç onay ister).</summary>
+        public bool FormDolu =>
+            kayitliServisId == 0 &&
+            (new Control[] { cmbMusteri, txtSeriNo, txtAriza, txtHasar, txtOnKontrol, txtAksesuar, txtKargo }.Any(c => c.Text.Trim().Length > 0)
+             || cmbTur.SelectedItem != null || lstTeknisyen.SelectedItem != null || fotolar.Count > 0 || rdoKargo.Checked
+             || new[] { chkSarj, chkKilif, chkKutu, chkKablo }.Any(c => c.Checked) || !chkAciliyor.Checked);
 
         private bool Kaydet()
         {
@@ -184,22 +316,25 @@ namespace TeknikServis.Ekranlar
             var teknisyen = lstTeknisyen.SelectedItem as ListeOgesi;
             string seri = txtSeriNo.Text.Trim(), ariza = txtAriza.Text.Trim();
 
-            string eksik = musteri == null ? "müşteri" : model == null ? "tür / marka / model"
-                : seri.Length == 0 ? "seri no" : ariza.Length == 0 ? "arıza" : teknisyen == null ? "teknisyen" : null;
-            if (eksik != null)
+            if (GirisHatasi() is { } girisHatasi)
             {
-                MessageBox.Show(this, $"Eksik bilgi: {eksik}.", "Yeni kayıt");
+                MessageBox.Show(this, girisHatasi, "Yeni kayıt", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
 
+            string acikFis = KabulIslemleri.AcikKayit(seri);
+            if (acikFis != null && MessageBox.Show(this, $"Bu cihazın açık kaydı var: {acikFis}; yine de açılsın mı?", "Yeni kayıt",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return false;
+
             string sahip = KabulIslemleri.CihazBaskasinda(seri, model.Id, musteri.Id);
             if (sahip != null && MessageBox.Show(this,
-                    $"Bu cihaz {sahip} adına kayıtlı. Seçili müşteriye aktarılsın mı?", "Yeni kayıt",
+                    $"Bu cihaz daha önce {sahip} adına kaydedilmiş. Eski kayıtlar {sahip} adına kalır, yeni kayıt seçili müşteriye açılır. Devam edilsin mi?", "Yeni kayıt",
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return false;
 
             var aksesuarlar = new[] { chkSarj, chkKilif, chkKutu, chkKablo }.Where(c => c.Checked).Select(c => c.Text).ToList();
-            if (txtAksesuar.Text.Trim().Length > 0) aksesuarlar.Add(txtAksesuar.Text.Trim());
+            if (GirdiDenetimi.BosIseNull(txtAksesuar.Text) is { } digerAksesuar) aksesuarlar.Add(digerAksesuar);
 
             var bilgi = new KayitBilgisi
             {
@@ -210,11 +345,12 @@ namespace TeknikServis.Ekranlar
                 SeriNo = seri,
                 Ariza = ariza,
                 Aksesuarlar = aksesuarlar.Count > 0 ? string.Join(", ", aksesuarlar) : "Yok",
-                GorunurHasar = txtHasar.Text.Trim().Length > 0 ? txtHasar.Text.Trim() : "Yok",
+                GorunurHasar = GirdiDenetimi.BosIseNull(txtHasar.Text) ?? "Yok",
                 OnKontrolNotu = txtOnKontrol.Text.Trim(),
                 AciliyorMu = chkAciliyor.Checked,
                 GelisSekli = rdoKargo.Checked ? "Kargo" : "Elden",
                 KargoTakipNo = txtKargo.Text.Trim(),
+                GelisKargoFirmaId = rdoKargo.Checked ? (cmbGelisFirma.SelectedItem as ListeOgesi)?.Id : null,
                 FotoYollari = fotolar,
             };
 
@@ -228,9 +364,15 @@ namespace TeknikServis.Ekranlar
                 MessageBox.Show(this, $"Kayıt oluşturuldu.\nFiş no: {fisNo}", "Yeni kayıt");
                 return true;
             }
+            catch (InvalidOperationException hata) // geliş kargosu ya da metin denetimi
+            {
+                MessageBox.Show(this, HataBildirimi.Cevir(hata), "Yeni kayıt", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (rdoKargo.Checked) (cmbGelisFirma.SelectedIndex < 0 ? (Control)cmbGelisFirma : txtKargo).Focus();
+                return false;
+            }
             catch (Exception hata) when (hata is IOException or UnauthorizedAccessException or SqliteException)
             {
-                MessageBox.Show(this, "Kayıt yapılamadı: " + hata.Message, "Yeni kayıt",
+                MessageBox.Show(this, "Kayıt yapılamadı: " + HataBildirimi.Cevir(hata), "Yeni kayıt",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
@@ -244,6 +386,12 @@ namespace TeknikServis.Ekranlar
             if (kayitliServisId > 0 || Kaydet()) FisYazdir.KabulFisi(kayitliServisId);
         }
 
-        private void btnVazgec_Click(object sender, EventArgs e) => Gezinti.Yenile();
+        private void btnVazgec_Click(object sender, EventArgs e)
+        {
+            if (FormDolu && MessageBox.Show(this, "Girilen bilgiler silinecek. Vazgeçilsin mi?", "Yeni kayıt",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+            Gezinti.Yenile();
+        }
     }
 }

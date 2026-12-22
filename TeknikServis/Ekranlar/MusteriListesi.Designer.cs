@@ -85,6 +85,8 @@
             dgvMusteriler.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             dgvMusteriler.Columns.AddRange(new DataGridViewColumn[] { colAd, colTelefon, colEposta, colUye, colCihazSayisi });
             dgvMusteriler.RowTemplate.Height = 30;
+            dgvMusteriler.RowTemplate.MinimumHeight = 30;
+            dgvMusteriler.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
             dgvMusteriler.ReadOnly = true;
             dgvMusteriler.RowHeadersVisible = false;
             dgvMusteriler.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
@@ -100,6 +102,7 @@
             colAd.HeaderText = "Ad soyad";
             colAd.Name = "colAd";
             colAd.FillWeight = 120F;
+            colAd.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             colAd.ReadOnly = true;
             //
             // colTelefon
@@ -254,11 +257,11 @@
             dgvGecmis.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
             dgvGecmis.AllowUserToAddRows = false;
             dgvGecmis.AllowUserToResizeRows = false;
-            dgvGecmis.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvGecmis.ColumnHeadersHeight = 32;
             dgvGecmis.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             dgvGecmis.Columns.AddRange(new DataGridViewColumn[] { colFis, colCihaz, colSeri, colGelis, colDurum, colUcret });
             dgvGecmis.RowTemplate.Height = 30;
+            dgvGecmis.RowTemplate.MinimumHeight = 30;
             dgvGecmis.ReadOnly = true;
             dgvGecmis.RowHeadersVisible = false;
             dgvGecmis.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
@@ -281,6 +284,8 @@
             colCihaz.HeaderText = "Cihaz";
             colCihaz.Name = "colCihaz";
             colCihaz.FillWeight = 160F;
+            colCihaz.Tag = "serbest";
+            colCihaz.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             colCihaz.ReadOnly = true;
             //
             // colSeri

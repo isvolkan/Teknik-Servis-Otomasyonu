@@ -25,6 +25,7 @@ namespace TeknikServis.Ekranlar
             dtpBas.Value = buAy.AddMonths(-5);
             dtpBitis.Value = DateTime.Today;
             Yardimci.TabloBicimle(dgvRapor);
+            dgvRapor.SizeChanged += (_, _) => Yardimci.SutunlariYerlestir(dgvRapor);
             cmbTur.SelectedIndex = 0;
             hazir = true;
             cmbTur.SelectedIndexChanged += (s, ev) => Goster();
@@ -39,9 +40,9 @@ namespace TeknikServis.Ekranlar
         {
             if (!hazir) return;
             DateTime bas = dtpBas.Value.Date, bitis = dtpBitis.Value.Date;
-            if (bas > bitis)
+            if (TarihAraligi.RaporHatasi(bas, bitis) is { } hata)
             {
-                MessageBox.Show(this, "Başlangıç tarihi bitiş tarihinden sonra olamaz.", "Raporlar",
+                MessageBox.Show(this, hata, "Raporlar",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -53,7 +54,7 @@ namespace TeknikServis.Ekranlar
                 3 => RaporSorgulari.ParcaKullanimi(bas, bitis),
                 _ => RaporSorgulari.AylikKayitCiro(bas, bitis)
             };
-            dosyaAdi = $"{DosyaAdlari[cmbTur.SelectedIndex]}_{bas:yyyyMMdd}-{bitis:yyyyMMdd}";
+            dosyaAdi = FormattableString.Invariant($"{DosyaAdlari[cmbTur.SelectedIndex]}_{bas:yyyyMMdd}-{bitis:yyyyMMdd}");
             dgvRapor.DataSource = rapor;
 
             // Sayı sütunları sağa yaslı
@@ -63,6 +64,7 @@ namespace TeknikServis.Ekranlar
                 sutun.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
                 sutun.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
             }
+            Yardimci.SutunlariYerlestir(dgvRapor);
             dgvRapor.ClearSelection();
             btnExcel.Enabled = rapor.Rows.Count > 0;
             lblOzet.Text = $"{cmbTur.Text} · {Yardimci.Tarih(bas)} – {Yardimci.Tarih(bitis)} · " +

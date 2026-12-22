@@ -8,11 +8,14 @@ namespace TeknikServis.Formlar
     public partial class ParcaDuzenle : Form
     {
         private readonly int? parcaId;
+        private (string ad, int tur, int? model) eski; // yeni parçada boş
         private string fotoDosya;
         private bool yukleniyor;
         private readonly KatalogOnerici onerici = new();
         private readonly System.Windows.Forms.Timer gecikme = new() { Interval = 300 };
         private Label lblDuzey;
+        private DataRow acilis;     // düzenlenen kaydın pencere açılırken okunan satırı
+        private Alan[] ilkAlanlar;
         private string oturumKopya; // bu oturumda kopyalanan kullanıcı dosyası (iptalde silinir; katalog dosyası asla)
 
         public ParcaDuzenle() : this(null) { }
@@ -34,7 +37,7 @@ namespace TeknikServis.Formlar
             if (oturumKopya == null) return;
             bool kullanimda = DialogResult == DialogResult.OK && fotoDosya == oturumKopya;
             if (kullanimda) return;
-            try { File.Delete(Path.Combine(Veritabani.FotoKlasoru, oturumKopya)); } catch { /* önemsiz */ }
+            try { DosyaIslemleri.Sil(Path.Combine(Veritabani.FotoKlasoru, oturumKopya)); } catch { /* önemsiz */ }
             oturumKopya = null;
         }
 
@@ -82,6 +85,7 @@ namespace TeknikServis.Formlar
 
             onerici.Baslat(fotoDosya); // kayıtlı kullanıcı fotoğrafı varsa öneri başlamaz
             yukleniyor = false;
+            ilkAlanlar = Alanlar();
         }
 
         private void TurleriYukle()
@@ -124,10 +128,11 @@ namespace TeknikServis.Formlar
                 "FROM Parcalar WHERE ParcaID = @id", ("@id", id));
             if (dt.Rows.Count == 0) return;
 
-            DataRow r = dt.Rows[0];
+            DataRow r = acilis = dt.Rows[0];
             txtAd.Text = r["ParcaAdi"].ToString();
             int turId = Convert.ToInt32(r["TurID"]);
             int? modelId = r["UyumluModelID"] == DBNull.Value ? null : Convert.ToInt32(r["UyumluModelID"]);
+            eski = (txtAd.Text, turId, modelId);
 
             for (int i = 0; i < cmbTur.Items.Count; i++)
             {
@@ -139,10 +144,10 @@ namespace TeknikServis.Formlar
             }
             ModelleriYukle(turId, modelId);
 
-            nudStok.Value = Math.Clamp(Convert.ToDecimal(r["StokMiktari"]), nudStok.Minimum, nudStok.Maximum);
-            nudKritik.Value = Math.Clamp(Convert.ToDecimal(r["KritikStok"]), nudKritik.Minimum, nudKritik.Maximum);
-            nudAlis.Value = Math.Clamp(Convert.ToDecimal(r["AlisFiyati"]), nudAlis.Minimum, nudAlis.Maximum);
-            nudSatis.Value = Math.Clamp(Convert.ToDecimal(r["SatisFiyati"]), nudSatis.Minimum, nudSatis.Maximum);
+            nudStok.Value = Convert.ToDecimal(r["StokMiktari"]);
+            nudKritik.Value = Convert.ToDecimal(r["KritikStok"]);
+            nudAlis.Value = Convert.ToDecimal(r["AlisFiyati"]);
+            nudSatis.Value = Convert.ToDecimal(r["SatisFiyati"]);
             fotoDosya = r["FotoDosya"] == DBNull.Value ? null : r["FotoDosya"].ToString();
             OnizlemeyiGuncelle();
         }
@@ -169,7 +174,7 @@ namespace TeknikServis.Formlar
             using var sec = new OpenFileDialog
             {
                 Title = "Parça fotoğrafı seç",
-                Filter = "Resim dosyaları|*.png;*.jpg;*.jpeg;*.bmp;*.webp"
+                Filter = "Resim dosyaları|*.png;*.jpg;*.jpeg;*.bmp"
             };
             if (sec.ShowDialog(this) != DialogResult.OK) return;
 
@@ -180,14 +185,14 @@ namespace TeknikServis.Formlar
                 oturumKopya = yeni;
                 fotoDosya = yeni;
                 if (onceki != null)
-                    try { File.Delete(Path.Combine(Veritabani.FotoKlasoru, onceki)); } catch { /* önemsiz */ }
+                    try { DosyaIslemleri.Sil(Path.Combine(Veritabani.FotoKlasoru, onceki)); } catch { /* önemsiz */ }
                 onerici.Durdur();
                 gecikme.Stop();
                 OnizlemeyiGuncelle();
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                lblHata.Text = "Fotoğraf kopyalanamadı: " + ex.Message;
+                lblHata.Text = ex.Message;
             }
         }
 
@@ -199,15 +204,29 @@ namespace TeknikServis.Formlar
             OnizlemeyiGuncelle();
         }
 
+        private Alan[] Alanlar() => new Alan[]
+        {
+            new("ParcaAdi", "Parça adı", GirdiDenetimi.Temizle(txtAd.Text)), new("TurID", "Cihaz türü", SeciliTurId(), true),
+            new("UyumluModelID", "Uyumlu model", SeciliModelId(), true), new("StokMiktari", "Stok", (long)nudStok.AlanDegeri),
+            new("KritikStok", "Kritik stok", (long)nudKritik.AlanDegeri), new("AlisFiyati", "Alış fiyatı", nudAlis.AlanDegeri),
+            new("SatisFiyati", "Satış fiyatı", nudSatis.AlanDegeri), new("FotoDosya", "Fotoğraf", fotoDosya, true)
+        };
+
         private void btnKaydet_Click(object sender, EventArgs e)
         {
             lblHata.Text = "";
             if (gecikme.Enabled) { gecikme.Stop(); KatalogOner(); } // bekleyen öneri: kayda o anki girdinin görseli yazılsın
-            string ad = txtAd.Text.Trim();
+            string ad = GirdiDenetimi.Temizle(txtAd.Text);
             int? turId = SeciliTurId();
             if (ad.Length < 2)
             {
                 lblHata.Text = "Parça adı en az 2 karakter olmalıdır.";
+                txtAd.Focus();
+                return;
+            }
+            if (GirdiDenetimi.UzunlukHatasi("Parça adı", ad, GirdiDenetimi.AdSiniri, eski.ad) is { } uzunluk)
+            {
+                lblHata.Text = uzunluk;
                 txtAd.Focus();
                 return;
             }
@@ -217,27 +236,33 @@ namespace TeknikServis.Formlar
                 return;
             }
 
-            int? modelId = SeciliModelId();
-            int stok = (int)nudStok.Value;
-            int kritik = (int)nudKritik.Value;
-            decimal alis = nudAlis.Value;
-            decimal satis = nudSatis.Value;
-
-            if (parcaId.HasValue)
+            if (SayiKutusu.IlkHata(nudStok, nudKritik, nudAlis, nudSatis) is { } sayiHatasi)
             {
-                Veritabani.Calistir(
-                    "UPDATE Parcalar SET ParcaAdi=@a, TurID=@t, UyumluModelID=@m, StokMiktari=@s, " +
-                    "KritikStok=@k, AlisFiyati=@al, SatisFiyati=@sa, FotoDosya=@f WHERE ParcaID=@id",
-                    ("@a", ad), ("@t", turId.Value), ("@m", modelId), ("@s", stok),
-                    ("@k", kritik), ("@al", alis), ("@sa", satis), ("@f", fotoDosya), ("@id", parcaId.Value));
+                lblHata.Text = sayiHatasi;
+                return;
             }
-            else
+
+            int? modelId = SeciliModelId();
+            if ((ad, turId.Value, modelId) != eski && GirdiDenetimi.ParcaVar(ad, turId.Value, modelId, parcaId ?? 0))
             {
-                Veritabani.Ekle(
-                    "INSERT INTO Parcalar (ParcaAdi, TurID, UyumluModelID, StokMiktari, KritikStok, AlisFiyati, SatisFiyati, FotoDosya) " +
-                    "VALUES (@a, @t, @m, @s, @k, @al, @sa, @f)",
-                    ("@a", ad), ("@t", turId.Value), ("@m", modelId), ("@s", stok),
-                    ("@k", kritik), ("@al", alis), ("@sa", satis), ("@f", fotoDosya));
+                lblHata.Text = "Bu parça aynı tür ve uyumlu model için zaten kayıtlı.";
+                txtAd.Focus();
+                return;
+            }
+            var alanlar = Alanlar();
+            try
+            {
+                if (parcaId.HasValue)
+                    Yazma.Guncelle("Parcalar", "ParcaID", parcaId.Value, Yazma.Degisen(ilkAlanlar, alanlar, acilis));
+                else
+                    Yazma.Ekle("INSERT INTO Parcalar (ParcaAdi, TurID, UyumluModelID, StokMiktari, KritikStok, AlisFiyati, SatisFiyati, FotoDosya) " +
+                               "VALUES (@ParcaAdi, @TurID, @UyumluModelID, @StokMiktari, @KritikStok, @AlisFiyati, @SatisFiyati, @FotoDosya)",
+                               alanlar.Select(a => ("@" + a.Sutun, a.Deger)).ToArray());
+            }
+            catch (InvalidOperationException hata)
+            {
+                MessageBox.Show(this, HataBildirimi.Cevir(hata), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
 
             DialogResult = DialogResult.OK;

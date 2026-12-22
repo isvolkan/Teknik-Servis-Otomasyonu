@@ -32,6 +32,7 @@ namespace TeknikServis.Ekranlar
             if (DesignMode) return;
 
             Yardimci.TabloBicimle(dgvIsler);
+            dgvIsler.SizeChanged += (_, _) => SutunlariAyarla();
             dgvIsler.RowTemplate.Height = 46;
             dgvIsler.ColumnHeadersHeight = 34;
             dgvIsler.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
@@ -65,7 +66,8 @@ namespace TeknikServis.Ekranlar
         private void Listele()
         {
             string sql =
-                "SELECT s.ServisID, m.FotoDosya, s.FisNo, m.Marka || ' ' || m.ModelAdi AS Cihaz, s.ArizaTanimi, s.Durum, s.GelisTarihi " +
+                "SELECT s.ServisID, m.FotoDosya, s.FisNo, m.Marka || ' ' || m.ModelAdi AS Cihaz, s.ArizaTanimi, s.Durum, s.GelisTarihi, " +
+                "s.GarantiDurumu, s.IadeMi " +
                 "FROM ServisKayitlari s JOIN Cihazlar c ON c.CihazID = s.CihazID JOIN Modeller m ON m.ModelID = c.ModelID " +
                 "WHERE s.TeknisyenID = @k";
             var p = new List<(string, object)> { ("@k", Oturum.Id) };
@@ -83,12 +85,7 @@ namespace TeknikServis.Ekranlar
                 p.Add(("@d", secim));
             }
 
-            string ara = txtAra.Text.Trim();
-            if (ara.Length > 0)
-            {
-                sql += " AND (s.FisNo LIKE @a OR m.Marka || ' ' || m.ModelAdi LIKE @a OR s.ArizaTanimi LIKE @a)";
-                p.Add(("@a", "%" + ara + "%"));
-            }
+            string ara = txtAra.Text.Trim(); // arama C# tarafında (TrArama): SQLite LIKE Türkçe harfleri katlayamaz
             sql += " ORDER BY s.GelisTarihi";
 
             var kaynak = Veritabani.Tablo(sql, p.ToArray());
@@ -102,18 +99,27 @@ namespace TeknikServis.Ekranlar
             liste.Columns.Add("Arıza");
             liste.Columns.Add("Durum");
             liste.Columns.Add("Geliş");
-            liste.Columns.Add("Bekleme");
+            liste.Columns.Add("Bekliyor");
+            liste.Columns.Add("Not");
+            var etiketler = ServisIslemleri.BeklemeEtiketleri();
+            var notlar = ServisIslemleri.NotEtiketleri();
 
             foreach (DataRow r in kaynak.Rows)
             {
+                if (!TrArama.Uyar(r, ara, "FisNo", "Cihaz", "ArizaTanimi")) continue;
                 bool tarihVar = DateTime.TryParseExact(r["GelisTarihi"].ToString(), Veritabani.TarihBicimi,
                                                        CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime gelis);
                 string durum = r["Durum"].ToString();
                 int gun = tarihVar ? (DateTime.Today - gelis.Date).Days : 0;
-                string bekleme = !tarihVar || durum is Durumlar.TeslimEdildi or Durumlar.IadeEdildi ? "—"
-                                 : gun <= 0 ? "bugün" : gun + " gündür";
-                liste.Rows.Add(Convert.ToInt32(r["ServisID"]), KucukResim(r["FotoDosya"] as string), r["FisNo"], r["Cihaz"],
-                               r["ArizaTanimi"], durum, tarihVar ? Yardimci.Tarih(gelis) : "—", bekleme);
+                string sure = !tarihVar || durum is Durumlar.TeslimEdildi or Durumlar.IadeEdildi ? ""
+                             : gun <= 0 ? "\nbugün" : $"\n{gun} gün önce";
+                int id = Convert.ToInt32(r["ServisID"]);
+                bool aday = r["GarantiDurumu"] as string == GarantiDurumu.Aday &&
+                            durum is Durumlar.KabulEdildi or Durumlar.OnKontrol;
+                liste.Rows.Add(id, KucukResim(r["FotoDosya"] as string), r["FisNo"], r["Cihaz"], r["ArizaTanimi"],
+                               aday ? durum + "\nGaranti adayı" : Durumlar.Metin(durum, Convert.ToInt64(r["IadeMi"]) == 1),
+                               tarihVar ? Yardimci.Tarih(gelis) + sure : "—", etiketler.GetValueOrDefault(id, ""),
+                               notlar.GetValueOrDefault(id, ""));
             }
 
             dgvIsler.DataSource = liste;
@@ -126,21 +132,19 @@ namespace TeknikServis.Ekranlar
             var s = dgvIsler.Columns;
             if (s.Count == 0) return;
             s["ServisID"].Visible = false;
-            dgvIsler.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
 
             if (s["Resim"] is DataGridViewImageColumn resim)
             {
                 resim.ImageLayout = DataGridViewImageCellLayout.Zoom;
-                resim.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
                 resim.Width = 64;
                 resim.DefaultCellStyle.Padding = new Padding(4);
             }
-            s["Fiş no"].FillWeight = 85;
-            s["Cihaz"].FillWeight = 110;
-            s["Arıza"].FillWeight = 150;
-            s["Durum"].FillWeight = 85;
-            s["Geliş"].FillWeight = 65;
-            s["Bekleme"].FillWeight = 60;
+            foreach (var (ad, oran) in new[] { ("Fiş no", 112), ("Cihaz", 80), ("Arıza", 94), ("Durum", 97), ("Geliş", 86),
+                                               ("Bekliyor", 74), ("Not", 96) })
+                s[ad].FillWeight = oran;
+            foreach (string ad in new[] { "Cihaz", "Arıza", "Durum", "Geliş", "Not" })
+                s[ad].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            Yardimci.SutunlariYerlestir(dgvIsler, "Durum", "Geliş");
         }
 
         private Image KucukResim(string dosya)

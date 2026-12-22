@@ -1,10 +1,11 @@
 using System.Data;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 
 namespace TeknikServis.Siniflar
 {
     /// <summary>
-    /// Depo, müşteri ve profil ekranlarının ortak yardımcıları (fotoğraf, tarih, fiş bağlama).
+    /// Depo, müşteri ve profil ekranlarının ortak yardımcıları (fotoğraf, tarih).
     /// </summary>
     public static class DepoMusteriYardimci
     {
@@ -14,12 +15,25 @@ namespace TeknikServis.Siniflar
             public override string ToString() => Ad;
         }
 
+        /// <summary>Stok talebi karşılıyorsa "Tedarik edilemiyor" demeden önce sorar.</summary>
+        public static bool TedarikYokOnayi(IWin32Window sahip, int talepId)
+        {
+            var t = Veritabani.Tablo("SELECT p.ParcaAdi, p.StokMiktari, t.Adet FROM ParcaTalepleri t " +
+                                     "JOIN Parcalar p ON p.ParcaID = t.ParcaID WHERE t.TalepID = @id", ("@id", talepId));
+            if (t.Rows.Count == 0) return true;
+            var r = t.Rows[0];
+            if (Convert.ToInt64(r["StokMiktari"]) < Convert.ToInt64(r["Adet"])) return true;
+            return MessageBox.Show(sahip, $"{r["ParcaAdi"]} stokta yeterli (stok: {r["StokMiktari"]}). Yine de \"Tedarik edilemiyor\" denilsin mi?",
+                                   "Tedarik edilemiyor", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                                   MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+
         /// <summary>Veritabanı tarih metnini "05.12.2026" biçimine çevirir.</summary>
         public static string TarihMetni(object deger)
         {
             if (deger == null || deger == DBNull.Value) return "—";
             string s = deger.ToString();
-            if (DateTime.TryParse(s, out DateTime dt))
+            if (DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime dt))
                 return Yardimci.Tarih(dt);
             return s;
         }
@@ -28,7 +42,7 @@ namespace TeknikServis.Siniflar
         public static string GunFarkiMetni(object deger)
         {
             if (deger == null || deger == DBNull.Value) return "—";
-            if (!DateTime.TryParse(deger.ToString(), out DateTime dt)) return "—";
+            if (!DateTime.TryParse(deger.ToString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime dt)) return "—";
             int gun = Math.Max(0, (DateTime.Today - dt.Date).Days);
             return gun == 0 ? "Bugün" : $"{gun} gündür";
         }
@@ -55,12 +69,11 @@ namespace TeknikServis.Siniflar
         /// <summary>Seçilen görseli Fotograflar/ klasörüne benzersiz adla kopyalar, dosya adını döndürür.</summary>
         public static string FotoKopyala(string kaynakYol, string onEk)
         {
-            Directory.CreateDirectory(Veritabani.FotoKlasoru);
             string uzanti = Path.GetExtension(kaynakYol);
             if (string.IsNullOrWhiteSpace(uzanti)) uzanti = ".png";
             string dosyaAdi = $"{onEk}_{DateTime.Now:yyyyMMddHHmmss}_{Guid.NewGuid().ToString("N")[..6]}{uzanti}";
             string hedef = Path.Combine(Veritabani.FotoKlasoru, dosyaAdi);
-            File.Copy(kaynakYol, hedef, overwrite: true);
+            FotoKabul.Kopyala(kaynakYol, hedef);
             return dosyaAdi;
         }
 
@@ -106,39 +119,5 @@ namespace TeknikServis.Siniflar
         /// <summary>Bekleyen talep rozet renkleri (açık/koyu tema uyumlu).</summary>
         public static (Color zemin, Color kenar, Color yazi) UyariRozetRenkleri() =>
             (Tema.UyariZemin, Tema.UyariKenar, Tema.UyariYazi);
-
-        // ================= Müşteri fiş bağlama =================
-
-        /// <summary>
-        /// Fiş no ve o kayıttaki telefon ikisi birden tutarsa cihazı üyenin hesabına bağlar.
-        /// Tutmazsa false döner (hangi bilginin yanlış olduğu söylenmez).
-        /// </summary>
-        public static bool FisimiBagla(int musteriId, string fisNo, string telefon)
-        {
-            fisNo = (fisNo ?? "").Trim();
-            string arananTel = Yardimci.TelefonRakam(telefon);
-            if (musteriId <= 0 || fisNo.Length == 0 || arananTel.Length < 7)
-                return false;
-
-            DataTable dt = Veritabani.Tablo(
-                "SELECT c.CihazID, m.Telefon " +
-                "FROM ServisKayitlari s " +
-                "JOIN Cihazlar c ON c.CihazID = s.CihazID " +
-                "JOIN Musteriler m ON m.MusteriID = c.MusteriID " +
-                "WHERE UPPER(TRIM(s.FisNo)) = UPPER(@fis)",
-                ("@fis", fisNo));
-
-            if (dt.Rows.Count == 0) return false;
-
-            string kayitliTel = Yardimci.TelefonRakam(dt.Rows[0]["Telefon"]?.ToString());
-            if (kayitliTel.Length == 0 || kayitliTel != arananTel)
-                return false;
-
-            int cihazId = Convert.ToInt32(dt.Rows[0]["CihazID"]);
-            Veritabani.Calistir("UPDATE Cihazlar SET MusteriID = @m WHERE CihazID = @c",
-                ("@m", musteriId), ("@c", cihazId));
-            return true;
-        }
-
     }
 }

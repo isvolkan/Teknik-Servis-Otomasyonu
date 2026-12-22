@@ -8,7 +8,9 @@ namespace TeknikServis.Ekranlar
     public partial class Profilim : UserControl
     {
         private string fotoDosya;
-        private string kayitliSifreHash;
+        private DataRow acilis;     // hesabın ekran açılırken okunan satırı
+        private Alan[] ilkAlanlar;
+        private string kayitliAd;
         private bool yukleniyor;
 
         public Profilim()
@@ -31,19 +33,18 @@ namespace TeknikServis.Ekranlar
         private void ProfiliYukle()
         {
             string sql = Oturum.PersonelMi
-                ? "SELECT AdSoyad, KullaniciAdi, Telefon, FotoDosya, TemaKoyu, SifreHash FROM Kullanicilar WHERE KullaniciID = @id"
-                : "SELECT AdSoyad, KullaniciAdi, Telefon, FotoDosya, TemaKoyu, SifreHash FROM Musteriler WHERE MusteriID = @id";
+                ? "SELECT AdSoyad, KullaniciAdi, Telefon, FotoDosya, TemaKoyu FROM Kullanicilar WHERE KullaniciID = @id"
+                : "SELECT AdSoyad, KullaniciAdi, Telefon, FotoDosya, TemaKoyu FROM Musteriler WHERE MusteriID = @id";
 
             DataTable dt = Veritabani.Tablo(sql, ("@id", Oturum.Id));
             if (dt.Rows.Count == 0) return;
 
-            DataRow r = dt.Rows[0];
+            DataRow r = acilis = dt.Rows[0];
             string ad = r["AdSoyad"]?.ToString() ?? Oturum.Ad;
-            txtAdSoyad.Text = ad;
+            txtAdSoyad.Text = kayitliAd = ad;
             txtKullaniciAdi.Text = r["KullaniciAdi"]?.ToString() ?? "";
             txtTelefon.Text = r["Telefon"]?.ToString() ?? "";
             fotoDosya = r["FotoDosya"] == DBNull.Value ? null : r["FotoDosya"].ToString();
-            kayitliSifreHash = r["SifreHash"]?.ToString() ?? "";
             bool koyu = Convert.ToInt32(r["TemaKoyu"]) == 1;
 
             lblAdGorunen.Text = ad;
@@ -52,7 +53,18 @@ namespace TeknikServis.Ekranlar
             rbAcik.Checked = !koyu;
 
             AvatariGuncelle(ad);
+            ilkAlanlar = Alanlar();
         }
+
+        // Tema burada yok: seçildiği anda kaydedilir
+        private Alan[] Alanlar() => new Alan[]
+        {
+            new("AdSoyad", "Ad soyad", GirdiDenetimi.Temizle(txtAdSoyad.Text)), new("Telefon", "Telefon", GirdiDenetimi.Temizle(txtTelefon.Text)),
+            new("FotoDosya", "Fotoğraf", fotoDosya, true)
+        };
+
+        private static (string tablo, string idSutun) HesapTablosu() =>
+            Oturum.PersonelMi ? ("Kullanicilar", "KullaniciID") : ("Musteriler", "MusteriID");
 
         private void AvatariGuncelle(string adSoyad)
         {
@@ -80,7 +92,7 @@ namespace TeknikServis.Ekranlar
             using var sec = new OpenFileDialog
             {
                 Title = "Profil fotoğrafı seç",
-                Filter = "Resim dosyaları|*.png;*.jpg;*.jpeg;*.bmp;*.webp"
+                Filter = "Resim dosyaları|*.png;*.jpg;*.jpeg;*.bmp"
             };
             if (sec.ShowDialog(this) != DialogResult.OK) return;
 
@@ -91,9 +103,9 @@ namespace TeknikServis.Ekranlar
                 AvatariGuncelle(txtAdSoyad.Text.Trim());
                 MesajGoster("Fotoğraf seçildi. Değişiklikleri kaydetmek için 'Kaydet'e tıklayın.", hata: false);
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                MesajGoster("Fotoğraf yüklenemedi: " + ex.Message, hata: true);
+                MesajGoster(ex.Message, hata: true);
             }
         }
 
@@ -109,7 +121,14 @@ namespace TeknikServis.Ekranlar
             string sql = Oturum.PersonelMi
                 ? "UPDATE Kullanicilar SET TemaKoyu = @k WHERE KullaniciID = @id"
                 : "UPDATE Musteriler SET TemaKoyu = @k WHERE MusteriID = @id";
-            Veritabani.Calistir(sql, ("@k", koyu ? 1 : 0), ("@id", Oturum.Id));
+            try
+            {
+                Yazma.Calistir(sql, ("@k", koyu ? 1 : 0), ("@id", Oturum.Id));
+            }
+            catch (InvalidOperationException hata)
+            {
+                MesajGoster(HataBildirimi.Cevir(hata), hata: true);
+            }
 
             Tema.Uygula(this);
             Gezinti.TemayiUygula(); // menü vurgusu, avatar ve tema düğmesi de güncellenir
@@ -120,12 +139,18 @@ namespace TeknikServis.Ekranlar
 
         private void btnKaydet_Click(object sender, EventArgs e)
         {
-            string ad = txtAdSoyad.Text.Trim();
-            string tel = txtTelefon.Text.Trim();
-            if (ad.Length < 2)
+            string ad = GirdiDenetimi.Temizle(txtAdSoyad.Text);
+            string tel = GirdiDenetimi.Temizle(txtTelefon.Text);
+            if (GirdiDenetimi.AdHatasi(ad, kayitliAd) is { } adHatasi)
             {
-                MesajGoster("Ad soyad en az 2 karakter olmalıdır.", hata: true);
+                MesajGoster(adHatasi, hata: true);
                 txtAdSoyad.Focus();
+                return;
+            }
+            if (GirdiDenetimi.TelefonHatasi(tel) is { } telefonHatasi)
+            {
+                MesajGoster(telefonHatasi, hata: true);
+                txtTelefon.Focus();
                 return;
             }
 
@@ -134,19 +159,22 @@ namespace TeknikServis.Ekranlar
             string yeni = txtYeniSifre.Text;
             string yeni2 = txtYeniSifre2.Text;
             bool sifreDegisiyor = eski.Length > 0 || yeni.Length > 0 || yeni2.Length > 0;
-            string yeniHash = kayitliSifreHash;
+            var (tablo, idSutun) = HesapTablosu();
+            var degisen = Yazma.Degisen(ilkAlanlar, Alanlar(), acilis);
 
             if (sifreDegisiyor)
             {
-                if (!Guvenlik.Dogrula(eski, kayitliSifreHash))
+                // Eski şifre, pencere açıldığındaki değil şu anki kayda göre doğrulanır
+                string kayitliHash = Veritabani.Deger($"SELECT SifreHash FROM {tablo} WHERE {idSutun} = @id", ("@id", Oturum.Id)) as string ?? "";
+                if (!Guvenlik.Dogrula(eski, kayitliHash))
                 {
                     MesajGoster("Eski şifre doğru değil.", hata: true);
                     txtEskiSifre.Focus();
                     return;
                 }
-                if (yeni.Length < 4)
+                if (GirdiDenetimi.SifreHatasi(yeni, "Yeni şifre") is { } sifreHatasi)
                 {
-                    MesajGoster("Yeni şifre en az 4 karakter olmalıdır.", hata: true);
+                    MesajGoster(sifreHatasi, hata: true);
                     txtYeniSifre.Focus();
                     return;
                 }
@@ -156,19 +184,23 @@ namespace TeknikServis.Ekranlar
                     txtYeniSifre2.Focus();
                     return;
                 }
-                yeniHash = Guvenlik.Ozet(yeni);
+                degisen = degisen.Append(new Alan("SifreHash", "Şifre", Guvenlik.Ozet(yeni), true) { Eski = kayitliHash }).ToArray();
             }
 
-            int koyu = rbKoyu.Checked ? 1 : 0;
-            string tablo = Oturum.PersonelMi ? "Kullanicilar" : "Musteriler";
-            string idSutun = Oturum.PersonelMi ? "KullaniciID" : "MusteriID";
+            try
+            {
+                Yazma.Guncelle(tablo, idSutun, Oturum.Id, degisen);
+            }
+            catch (InvalidOperationException hata)
+            {
+                MessageBox.Show(this, HataBildirimi.Cevir(hata), "Profilim", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-            Veritabani.Calistir(
-                $"UPDATE {tablo} SET AdSoyad = @ad, Telefon = @tel, FotoDosya = @foto, TemaKoyu = @tema, SifreHash = @sifre " +
-                $"WHERE {idSutun} = @id",
-                ("@ad", ad), ("@tel", tel), ("@foto", fotoDosya), ("@tema", koyu), ("@sifre", yeniHash), ("@id", Oturum.Id));
-
-            kayitliSifreHash = yeniHash;
+            foreach (var alan in degisen.Where(a => acilis.Table.Columns.Contains(a.Sutun)))
+                acilis[alan.Sutun] = alan.Deger ?? DBNull.Value;
+            ilkAlanlar = Alanlar();
+            kayitliAd = ad;
             lblAdGorunen.Text = ad;
             AvatariGuncelle(ad);
             Gezinti.UstBilgiyiYenile();

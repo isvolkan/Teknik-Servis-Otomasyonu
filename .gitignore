@@ -13,15 +13,3 @@ TestResults/
 teknikservis.db
 teknikservis.db-*
 Fotograflar/
-
-# Repoda tutulmayan calisma dosyalari (yerelde kalir)
-docs/
-gorsel-katalog/
-tasarim/
-sunum/
-testler/
-teslim-exe/
-PROJE-PLANI.md
-TESLIM-DENETIMI.md
-rapor/*
-!rapor/TeknikServis-Rapor.pdf

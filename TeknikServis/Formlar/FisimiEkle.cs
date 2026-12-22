@@ -3,7 +3,7 @@ using TeknikServis.Siniflar;
 namespace TeknikServis.Formlar
 {
     /// <summary>
-    /// Eski servis fişini (fiş no + telefon eşleşirse) üye müşterinin hesabına bağlayan diyalog.
+    /// Eski servis fişini (fiş no, telefon ve ad soyad tutarsa) üyenin hesabıyla birleştiren diyalog.
     /// </summary>
     public partial class FisimiEkle : Form
     {
@@ -20,11 +20,9 @@ namespace TeknikServis.Formlar
         private void btnEkle_Click(object sender, EventArgs e)
         {
             lblHata.Text = "";
-            bool baglandi = DepoMusteriYardimci.FisimiBagla(Oturum.Id, txtFisNo.Text, txtTelefon.Text);
-            if (!baglandi)
+            if (!UyelikIslemleri.FisimiEkle(txtFisNo.Text, txtTelefon.Text))
             {
-                // Güvenlik kuralı: hangi bilginin yanlış olduğu söylenmez
-                lblHata.Text = "Kayıt bulunamadı";
+                lblHata.Text = UyelikIslemleri.KayitYok;
                 return;
             }
 

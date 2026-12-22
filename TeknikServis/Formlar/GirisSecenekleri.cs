@@ -7,7 +7,6 @@ namespace TeknikServis.Formlar
     /// İlk ekran: açılışta yalnız 4 kart (Personel girişi, Hızlı sorgu, Üye girişi, Üye ol).
     /// Karta tıklayınca ilgili panel aynı pencerede sağdan kayarak açılır, kart bloğu sola kayar.
     /// Giriş başarılı olursa DialogResult = OK döner ve Oturum doldurulmuş olur (Program.cs AnaForm'u açar).
-    /// Sözleşme: docs/ai/giris-sozlesmesi.md.
     /// </summary>
     public partial class GirisSecenekleri : Form
     {
@@ -21,20 +20,26 @@ namespace TeknikServis.Formlar
         private readonly UyeOlPaneli uyeOlPaneli = new UyeOlPaneli();
         private readonly IButtonControl eskiAcceptButton;
         private readonly KaymaPaneli kayma;
+        private readonly Bitmap logo;   // etikete atanan görsel: kendi başvurumuzdan Dispose edilir
+        private readonly Icon simge;    // pencere simgesi (Form.Icon boşsa ortak DefaultIcon döner, ona dokunulmaz)
 
         public GirisSecenekleri()
         {
             InitializeComponent();
 
             // İkonlar (yazı tipi makinede hangisi varsa)
-            lblLogoIkon.Font = Tema.IkonFontu(30F);
-            lblLogoIkon.Text = Ikon.Arac;
+            lblLogoIkon.Text = "";
+            logo = Logo.Bitmap(LogicalToDeviceUnits(64));
+            lblLogoIkon.Image = logo;
+            simge = Logo.Simge();
+            Icon = simge;
+            Disposed += (_, _) => { lblLogoIkon.Image = null; logo.Dispose(); simge.Dispose(); };
             IkonAyarla(lblPersonelIkon, Ikon.Personel);
             IkonAyarla(lblHizliIkon, Ikon.Ara);
             IkonAyarla(lblUyeIkon, Ikon.Uye);
             IkonAyarla(lblUyeOlIkon, Ikon.UyeEkle);
 
-            lblTarih.Text = DateTime.Today.ToString("dd.MM.yyyy");
+            lblTarih.Text = Yardimci.Tarih(DateTime.Today);
 
             // Kart ↔ panel eşlemesi
             PanelBagla(kartPersonel, new PersonelGirisPaneli());

@@ -40,10 +40,17 @@ namespace TeknikServis.Formlar.Giris
         private void btnSorgula_Click(object sender, EventArgs e)
         {
             lblSonuc.Visible = false;
+            if (string.IsNullOrWhiteSpace(txtFisNo.Text) || string.IsNullOrWhiteSpace(txtTelefon.Text))
+            {
+                lblSonuc.Text = "Alanları doldurun.";
+                lblSonuc.Visible = true;
+                return;
+            }
             int? servisId = HizliSorguBul(txtFisNo.Text, txtTelefon.Text, out string musteriAdi);
             if (servisId == null)
             {
                 // Hangisinin yanlış olduğu söylenmez
+                lblSonuc.Text = "Kayıt bulunamadı";
                 lblSonuc.Visible = true;
                 return;
             }

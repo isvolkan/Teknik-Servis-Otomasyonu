@@ -1,10 +1,10 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace TeknikServis.Siniflar
 {
     /// <summary>
-    /// Tüm renkler buradan gelir. Açık palet tasarim/tema-ornekleri.html'deki A temasından,
-    /// koyu palet C temasından alındı. Ekranlar renk yazmaz; Tema.Uygula(this) çağırır.
+    /// Tüm renkler buradan gelir. Ekranlar renk yazmaz; Tema.Uygula(this) çağırır.
     ///
     /// Kontrollerin Tag değeriyle özel görünüm seçilir:
     ///   "menu"   : sol menü paneli (ve içindekiler)
@@ -65,7 +65,7 @@ namespace TeknikServis.Siniflar
         };
 
         // ---- Durum etiket renkleri (zemin, yazı) ----
-        public static (Color zemin, Color yazi) DurumRengi(string durum) => durum switch
+        public static (Color zemin, Color yazi) DurumRengi(string durum) => durum?.Split('\n')[0].Replace(Durumlar.IadeEki, "") switch
         {
             Durumlar.KabulEdildi => (Renk("#E5E7EB"), Renk("#374151")),
             Durumlar.OnKontrol => (Renk("#E0F2FE"), Renk("#0369A1")),
@@ -131,7 +131,7 @@ namespace TeknikServis.Siniflar
 
         private static void KaydirmaCubuguTemasi(Control k)
         {
-            bool kaydirir = k is ScrollBar or ListBox or DataGridView || k is ScrollableControl { AutoScroll: true };
+            bool kaydirir = k is ScrollBar or ListBox or DataGridView or TextBox { Multiline: true } || k is ScrollableControl { AutoScroll: true };
             if (!kaydirir) return;
             if (k.IsHandleCreated) KaydirmaTemasiYaz(k);
             k.HandleCreated -= KaydirmaHandleOlustu;
@@ -142,7 +142,7 @@ namespace TeknikServis.Siniflar
 
         private static void KaydirmaTemasiYaz(Control k)
         {
-            try { SetWindowTheme(k.Handle, Koyu ? "DarkMode_Explorer" : "Explorer", null); }
+            try { SetWindowTheme(k.Handle, Koyu ? "DarkMode_Explorer" : k is TextBox ? null : "Explorer", null); }
             catch (DllNotFoundException) { /* eski Windows: varsayılan çubuk kalır */ }
             catch (EntryPointNotFoundException) { }
         }
@@ -177,6 +177,100 @@ namespace TeknikServis.Siniflar
             }
         }
 
+        // Düz butonun kapalı yazısını WinForms kendi rengiyle çizer; koyu zeminde okunmadığı için üstüne yazılır
+        private static void KapaliButonCiz(object sender, PaintEventArgs e)
+        {
+            var b = (Button)sender;
+            if (b.Enabled || !Koyu) return;
+            var alan = Rectangle.Inflate(b.ClientRectangle, -2, -2);
+            using (var zemin = new SolidBrush(b.BackColor)) e.Graphics.FillRectangle(zemin, alan);
+            TextRenderer.DrawText(e.Graphics, b.Text, b.Font, alan, Karistir(Yazi, b.BackColor, 0.3f),
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+        }
+
+        // ---- Açılır kutular: Windows koyu temayı bilmediği için koyuda kutuyu biz çizeriz ----
+        private static readonly ConditionalWeakTable<ComboBox, KoyuKutu> koyuKutular = new();
+
+        private static void KutuUygula(ComboBox c)
+        {
+            c.FlatStyle = FlatStyle.Flat;
+            koyuKutular.GetValue(c, k => new KoyuKutu(k));
+            c.Invalidate(true);
+        }
+
+        /// <summary>Açılır kutunun pencere iletilerini dinler; koyu temada çerçeveyi, oku ve seçili metni çizer.</summary>
+        private sealed class KoyuKutu : NativeWindow
+        {
+            private const int WM_SETFOCUS = 0x7, WM_KILLFOCUS = 0x8, WM_ENABLE = 0xA, WM_PAINT = 0xF,
+                WM_CTLCOLORSTATIC = 0x138, CB_SETCURSEL = 0x14E, WM_PRINTCLIENT = 0x318;
+
+            [DllImport("user32.dll")] private static extern bool ValidateRect(IntPtr hwnd, IntPtr rect);
+            [DllImport("gdi32.dll")] private static extern int SetBkColor(IntPtr dc, int renk);
+            [DllImport("gdi32.dll")] private static extern int SetDCBrushColor(IntPtr dc, int renk);
+            [DllImport("gdi32.dll")] private static extern IntPtr GetStockObject(int no);
+
+            private readonly ComboBox kutu;
+
+            public KoyuKutu(ComboBox kutu)
+            {
+                this.kutu = kutu;
+                if (kutu.IsHandleCreated) AssignHandle(kutu.Handle);
+                kutu.HandleCreated += (s, e) => AssignHandle(kutu.Handle);
+                kutu.HandleDestroyed += (s, e) => ReleaseHandle();
+            }
+
+            protected override void WndProc(ref Message m)
+            {
+                if (!Koyu) { base.WndProc(ref m); return; }
+                bool liste = kutu.DropDownStyle == ComboBoxStyle.DropDownList;
+                switch (m.Msg)
+                {
+                    case WM_PAINT when m.WParam == IntPtr.Zero:
+                        if (!liste) base.WndProc(ref m);
+                        using (var g = Graphics.FromHwnd(Handle)) Ciz(g, liste);
+                        if (liste) ValidateRect(Handle, IntPtr.Zero);
+                        break;
+                    case WM_PAINT or WM_PRINTCLIENT:
+                        base.WndProc(ref m);
+                        using (var g = Graphics.FromHdc(m.WParam)) Ciz(g, liste);
+                        break;
+                    case WM_CTLCOLORSTATIC:
+                        // Kapalı, yazılabilir kutunun metin alanı
+                        base.WndProc(ref m);
+                        SetBkColor(m.WParam, ColorTranslator.ToWin32(Zemin));
+                        SetDCBrushColor(m.WParam, ColorTranslator.ToWin32(Zemin));
+                        m.Result = GetStockObject(18); // DC_BRUSH
+                        break;
+                    case WM_SETFOCUS or WM_KILLFOCUS or WM_ENABLE or CB_SETCURSEL:
+                        // Windows bu iletilerde metni WM_PAINT beklemeden kendi rengiyle çizer
+                        base.WndProc(ref m);
+                        kutu.Invalidate();
+                        break;
+                    default:
+                        base.WndProc(ref m);
+                        break;
+                }
+            }
+
+            private void Ciz(Graphics g, bool liste)
+            {
+                var alan = kutu.ClientRectangle;
+                int okEni = SystemInformation.VerticalScrollBarWidth;
+                var ok = new Rectangle(alan.Right - okEni - 1, 1, okEni, alan.Height - 2);
+                Color zemin = kutu.Enabled ? Yuzey : Zemin, yazi = kutu.Enabled ? Yazi : Soluk;
+
+                using (var f = new SolidBrush(zemin)) g.FillRectangle(f, alan);
+                using (var kalem = new Pen(kutu.Focused ? Vurgu : Cizgi)) g.DrawRectangle(kalem, 0, 0, alan.Width - 1, alan.Height - 1);
+
+                int x = ok.Left + ok.Width / 2, y = ok.Top + ok.Height / 2;
+                using (var f = new SolidBrush(yazi)) g.FillPolygon(f, new[] { new Point(x - 4, y - 2), new Point(x + 5, y - 2), new Point(x, y + 3) });
+
+                if (liste)
+                    TextRenderer.DrawText(g, kutu.Text, kutu.Font, new Rectangle(2, 0, ok.Left - 2, alan.Height), yazi,
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+            }
+        }
+
         /// <summary>a rengini oran kadar b'ye yaklaştırır (0 = a, 1 = b).</summary>
         private static Color Karistir(Color a, Color b, float oran) => Color.FromArgb(
             (int)(a.R + (b.R - a.R) * oran), (int)(a.G + (b.G - a.G) * oran), (int)(a.B + (b.B - a.B) * oran));
@@ -191,6 +285,12 @@ namespace TeknikServis.Siniflar
                     // Düz (flat) butonda WinForms devre dışı hâli zemine yansıtmaz; Enabled değişince yeniden boya
                     b.EnabledChanged -= ButonDurumuDegisti;
                     b.EnabledChanged += ButonDurumuDegisti;
+                    b.Paint -= KapaliButonCiz;
+                    b.Paint += KapaliButonCiz;
+                    break;
+                case LinkLabel baglanti:
+                    baglanti.BackColor = Color.Transparent;
+                    baglanti.LinkColor = baglanti.ActiveLinkColor = Koyu ? MenuSeciliKenar : Vurgu;
                     break;
                 case Label l:
                     l.BackColor = Color.Transparent;
@@ -206,7 +306,7 @@ namespace TeknikServis.Siniflar
                     k.BackColor = Yuzey;
                     k.ForeColor = Yazi;
                     if (k is TextBox t) t.BorderStyle = BorderStyle.FixedSingle;
-                    if (k is ComboBox c) c.FlatStyle = FlatStyle.Flat;
+                    if (k is ComboBox c) KutuUygula(c);
                     break;
                 case CheckBox or RadioButton:
                     k.BackColor = Color.Transparent;

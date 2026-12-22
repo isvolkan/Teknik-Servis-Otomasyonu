@@ -18,6 +18,7 @@ namespace TeknikServis.Ekranlar
             pnlUst = new Panel();
             lblOzet = new Label();
             btnDetay = new Button();
+            btnTedarikYok = new Button();
             btnGeldi = new Button();
             pnlTablo = new Panel();
             dgvSiparisler = new DataGridView();
@@ -32,6 +33,7 @@ namespace TeknikServis.Ekranlar
             // pnlUst
             //
             pnlUst.Controls.Add(btnGeldi);
+            pnlUst.Controls.Add(btnTedarikYok);
             pnlUst.Controls.Add(btnDetay);
             pnlUst.Controls.Add(lblOzet);
             pnlUst.Dock = DockStyle.Top;
@@ -69,6 +71,17 @@ namespace TeknikServis.Ekranlar
             btnGeldi.Tag = "vurgu";
             btnGeldi.Text = "Geldi";
             btnGeldi.Click += btnGeldi_Click;
+            //
+            // btnTedarikYok
+            //
+            btnTedarikYok.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnTedarikYok.Cursor = Cursors.Hand;
+            btnTedarikYok.Location = new Point(582, 14);
+            btnTedarikYok.Name = "btnTedarikYok";
+            btnTedarikYok.Size = new Size(144, 32);
+            btnTedarikYok.TabIndex = 4;
+            btnTedarikYok.Text = "Tedarik edilemiyor";
+            btnTedarikYok.Click += btnTedarikYok_Click;
             //
             // pnlTablo
             //
@@ -133,6 +146,7 @@ namespace TeknikServis.Ekranlar
         private Panel pnlUst;
         private Label lblOzet;
         private Button btnDetay;
+        private Button btnTedarikYok;
         private Button btnGeldi;
         private Panel pnlTablo;
         private DataGridView dgvSiparisler;

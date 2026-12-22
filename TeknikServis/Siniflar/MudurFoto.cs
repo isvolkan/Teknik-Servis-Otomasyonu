@@ -7,14 +7,13 @@ namespace TeknikServis.Siniflar
     {
         public const string DosyaFiltresi = "Resim dosyaları|*.jpg;*.jpeg;*.png;*.bmp;*.gif";
 
-        /// <summary>Resim seçtirir; vazgeçilirse ya da dosya resim değilse null.</summary>
+        /// <summary>Resim seçtirir; vazgeçilirse ya da dosya kabul edilmezse null.</summary>
         public static string Sec(IWin32Window sahip)
         {
             using var pencere = new OpenFileDialog { Filter = DosyaFiltresi, Title = "Fotoğraf seç" };
             if (pencere.ShowDialog(sahip) != DialogResult.OK) return null;
-            using var deneme = Oku(pencere.FileName);
-            if (deneme != null) return pencere.FileName;
-            MessageBox.Show(sahip, "Seçilen dosya resim olarak açılamadı.", "Fotoğraf",
+            if (FotoKabul.Hata(pencere.FileName) is not { } hata) return pencere.FileName;
+            MessageBox.Show(sahip, hata, "Fotoğraf",
                             MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return null;
         }
@@ -22,9 +21,8 @@ namespace TeknikServis.Siniflar
         /// <summary>Dosyayı Fotograflar/ klasörüne benzersiz adla kopyalar, dosya adını döndürür.</summary>
         public static string Kopyala(string kaynakYol, string onEk)
         {
-            Directory.CreateDirectory(Veritabani.FotoKlasoru);
             string ad = $"{onEk}_{Guid.NewGuid():N}{Path.GetExtension(kaynakYol).ToLowerInvariant()}";
-            File.Copy(kaynakYol, Path.Combine(Veritabani.FotoKlasoru, ad));
+            FotoKabul.Kopyala(kaynakYol, Path.Combine(Veritabani.FotoKlasoru, ad));
             return ad;
         }
 
@@ -41,7 +39,7 @@ namespace TeknikServis.Siniflar
                 using var resim = Image.FromStream(akis);
                 return new Bitmap(resim);
             }
-            catch (Exception h) when (h is ArgumentException or IOException or UnauthorizedAccessException)
+            catch (Exception h) when (FotoKabul.AcilamadiMi(h))
             {
                 return null;
             }

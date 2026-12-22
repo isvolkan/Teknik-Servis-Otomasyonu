@@ -17,7 +17,7 @@ namespace TeknikServis.Formlar.Giris
 
     /// <summary>
     /// GirisBasarili olayının verisi. Oturum'u panel zaten doldurmuştur (eski formlardaki gibi);
-    /// bu sınıf yalnız ana formun karar vermesi için bilgi taşır. Ayrıntı: docs/ai/giris-sozlesmesi.md.
+    /// bu sınıf yalnız ana formun karar vermesi için bilgi taşır.
     /// </summary>
     public sealed class GirisSonucuEventArgs : EventArgs
     {

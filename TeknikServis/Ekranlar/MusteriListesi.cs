@@ -8,14 +8,34 @@ namespace TeknikServis.Ekranlar
     /// <summary>Müşteriler ekranı (Kabul): liste, ekleme/düzenleme ve servis geçmişi.</summary>
     public partial class MusteriListesi : UserControl
     {
-        private static readonly CompareInfo Turkce = CultureInfo.GetCultureInfo("tr-TR").CompareInfo;
         private DataTable musteriler;
         private long seciliId; // 0: yeni müşteri
+        private DataRow acilis; // formdaki müşterinin okunan satırı
+        private Alan[] ilkAlanlar;
         private bool dolduruluyor;
 
         public MusteriListesi()
         {
             InitializeComponent();
+            Resize += (_, _) => Yerlestir();
+        }
+
+        // Dar pencerede (1024) form paneli daralır, arama kutusu "+ Yeni müşteri" düğmesinin solunda kalır, e-posta sütunu gizlenir
+        private void Yerlestir()
+        {
+            const int kenar = 20, ara = 16;
+            int form = ClientSize.Width < 900 ? 270 : 324;
+            pnlForm.SetBounds(ClientSize.Width - kenar - form, pnlForm.Top, form, pnlForm.Height);
+            dgvMusteriler.Width = pnlForm.Left - ara - dgvMusteriler.Left;
+            btnYeni.Left = dgvMusteriler.Right - btnYeni.Width;
+            txtAra.Width = Math.Min(480, btnYeni.Left - 12 - txtAra.Left);
+            dgvGecmis.Width = ClientSize.Width - kenar - dgvGecmis.Left;
+
+            int genislik = pnlForm.ClientSize.Width - 2 * txtAd.Left;
+            foreach (var kutu in new Control[] { txtAd, txtTelefon, txtEposta, txtAdres }) kutu.Width = genislik;
+            btnKaydet.Left = txtAd.Left + genislik - btnKaydet.Width;
+            lblUye.Left = txtAd.Left + genislik - lblUye.Width;
+            colEposta.Visible = dgvMusteriler.Width >= 560;
         }
 
         private void MusteriListesi_Load(object sender, EventArgs e)
@@ -23,6 +43,9 @@ namespace TeknikServis.Ekranlar
             if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
             Yardimci.TabloBicimle(dgvMusteriler);
             Yardimci.TabloBicimle(dgvGecmis);
+            colTelefon.AutoSizeMode = colUye.AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells; // telefon kırpılmasın
+            dgvGecmis.SizeChanged += (_, _) => Yardimci.SutunlariYerlestir(dgvGecmis);
+            Yerlestir();
             dgvMusteriler.CellFormatting += (s, a) =>
             {
                 if (a.RowIndex < 0 || a.ColumnIndex != colUye.Index || a.Value as string != "Üye") return;
@@ -57,8 +80,7 @@ namespace TeknikServis.Ekranlar
             foreach (DataRow r in musteriler.Rows)
             {
                 if (ara.Length > 0 &&
-                    Turkce.IndexOf((string)r["AdSoyad"], ara, CompareOptions.IgnoreCase) < 0 &&
-                    Turkce.IndexOf((string)r["Eposta"], ara, CompareOptions.IgnoreCase) < 0 &&
+                    !TrArama.Uyar(r, ara, "AdSoyad", "Eposta") &&
                     !(rakam.Length > 0 && ((string)r["Telefon"]).Replace(" ", "").Contains(rakam)))
                     continue;
 
@@ -81,6 +103,8 @@ namespace TeknikServis.Ekranlar
             txtTelefon.Text = r?["Telefon"] as string ?? "";
             txtEposta.Text = r?["Eposta"] as string ?? "";
             txtAdres.Text = r?["Adres"] as string ?? "";
+            acilis = r;
+            ilkAlanlar = Alanlar();
 
             var (zemin, yazi) = Tema.DurumRengi(Durumlar.TeslimeHazir);
             lblUye.BackColor = zemin;
@@ -91,17 +115,19 @@ namespace TeknikServis.Ekranlar
             if (r == null) return;
             var gecmis = Veritabani.Tablo(
                 "SELECT COALESCE(s.ServisID, 0) AS ServisID, COALESCE(s.FisNo, '-') AS FisNo, mo.Marka || ' ' || mo.ModelAdi AS Cihaz, " +
-                "c.SeriNo || '' AS SeriNo, s.GelisTarihi || '' AS GelisTarihi, COALESCE(s.Durum, '') AS Durum, s.Ucret " +
+                "c.SeriNo || '' AS SeriNo, s.GelisTarihi || '' AS GelisTarihi, COALESCE(s.Durum, '') AS Durum, COALESCE(s.IadeMi, 0) AS IadeMi, s.Ucret " +
                 "FROM Cihazlar c JOIN Modeller mo ON mo.ModelID = c.ModelID LEFT JOIN ServisKayitlari s ON s.CihazID = c.CihazID " +
                 "WHERE c.MusteriID = @m ORDER BY s.GelisTarihi DESC", ("@m", seciliId));
             foreach (DataRow g in gecmis.Rows)
             {
                 string gelis = g["GelisTarihi"] as string;
                 int i = dgvGecmis.Rows.Add(g["FisNo"], g["Cihaz"], g["SeriNo"],
-                    string.IsNullOrEmpty(gelis) ? "-" : Yardimci.Tarih(KabulIslemleri.TarihOku(gelis)), g["Durum"],
+                    string.IsNullOrEmpty(gelis) ? "-" : Yardimci.Tarih(KabulIslemleri.TarihOku(gelis)),
+                    Durumlar.Metin((string)g["Durum"], Convert.ToInt64(g["IadeMi"]) == 1),
                     g["Ucret"] == DBNull.Value ? "-" : Yardimci.Para(Convert.ToDecimal(g["Ucret"])));
                 if (Convert.ToInt64(g["ServisID"]) > 0) dgvGecmis.Rows[i].Tag = Convert.ToInt32(g["ServisID"]);
             }
+            Yardimci.SutunlariYerlestir(dgvGecmis);
         }
 
         private void txtAra_TextChanged(object sender, EventArgs e)
@@ -129,31 +155,44 @@ namespace TeknikServis.Ekranlar
             txtAd.Focus();
         }
 
+        private Alan[] Alanlar() => new Alan[]
+        {
+            new("AdSoyad", "Ad soyad", GirdiDenetimi.Temizle(txtAd.Text)), new("Telefon", "Telefon", GirdiDenetimi.Temizle(txtTelefon.Text)),
+            new("Eposta", "E-posta", GirdiDenetimi.BosIseNull(txtEposta.Text)), new("Adres", "Adres", GirdiDenetimi.BosIseNull(txtAdres.Text))
+        };
+
         private void btnKaydet_Click(object sender, EventArgs e)
         {
-            string ad = txtAd.Text.Trim(), telefon = txtTelefon.Text.Trim();
-            if (ad.Length == 0 || Yardimci.TelefonRakam(telefon).Length != 10)
+            string ad = GirdiDenetimi.Temizle(txtAd.Text), telefon = GirdiDenetimi.Temizle(txtTelefon.Text);
+            var eski = seciliId == 0 ? null : musteriler.Rows.Cast<DataRow>().FirstOrDefault(r => Convert.ToInt64(r["MusteriID"]) == seciliId);
+            if (GirdiDenetimi.MusteriHatasi(ad, telefon, txtEposta.Text, txtAdres.Text, eski?["AdSoyad"] as string,
+                                            eski?["Eposta"] as string, eski?["Adres"] as string) is { } hata)
             {
-                MessageBox.Show(this, "Ad soyad ve 10 haneli telefon zorunlu.", "Müşteriler");
+                MessageBox.Show(this, hata, "Müşteriler");
                 return;
             }
+            bool telefonDegisti = Yardimci.TelefonRakam(telefon) != Yardimci.TelefonRakam(eski?["Telefon"] as string ?? "");
+            if (telefonDegisti && !GirdiDenetimi.AyniTelefonOnayi(this, telefon, seciliId)) return;
 
-            var p = new (string, object)[]
-            {
-                ("@a", ad), ("@t", telefon), ("@e", Bos(txtEposta.Text)), ("@ad", Bos(txtAdres.Text)),
-                ("@k", Yardimci.VeritabaniTarihi(DateTime.Now)), ("@id", seciliId)
-            };
             long id = seciliId;
-            if (id == 0)
-                id = Veritabani.Ekle("INSERT INTO Musteriler (AdSoyad, Telefon, Eposta, Adres, KayitTarihi) VALUES (@a, @t, @e, @ad, @k)", p);
-            else
-                Veritabani.Calistir("UPDATE Musteriler SET AdSoyad = @a, Telefon = @t, Eposta = @e, Adres = @ad WHERE MusteriID = @id", p);
+            try
+            {
+                if (id == 0)
+                    id = Yazma.Ekle("INSERT INTO Musteriler (AdSoyad, Telefon, Eposta, Adres, KayitTarihi) VALUES (@a, @t, @e, @ad, @k)",
+                        ("@a", ad), ("@t", telefon), ("@e", GirdiDenetimi.BosIseNull(txtEposta.Text)), ("@ad", GirdiDenetimi.BosIseNull(txtAdres.Text)),
+                        ("@k", Yardimci.VeritabaniTarihi(DateTime.Now)));
+                else
+                    Yazma.Guncelle("Musteriler", "MusteriID", id, Yazma.Degisen(ilkAlanlar, Alanlar(), acilis));
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(this, HataBildirimi.Cevir(ex), "Müşteriler", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
             txtAra.Clear();
             Yukle(id);
             MessageBox.Show(this, "Müşteri kaydedildi.", "Müşteriler");
         }
-
-        private static string Bos(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
     }
 }

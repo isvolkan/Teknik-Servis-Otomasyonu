@@ -15,6 +15,21 @@ namespace TeknikServis.Ekranlar
 
         private void InitializeComponent()
         {
+            picFoto5 = new PictureBox();
+            lblFoto5 = new Label();
+            picFoto6 = new PictureBox();
+            lblFoto6 = new Label();
+            picFoto7 = new PictureBox();
+            lblFoto7 = new Label();
+            picFoto8 = new PictureBox();
+            lblFoto8 = new Label();
+            lblFotoTeknisyen = new Label();
+            btnFotoDuzenle = new Button();
+            flpUstDugmeler = new FlowLayoutPanel();
+            btnKaydiDuzenle = new Button();
+            btnTeknisyenDegistir = new Button();
+            btnKabulFisi = new Button();
+            btnTeslimFisi = new Button();
             pnlUst = new Panel();
             lblBaslik = new Label();
             lblFisNo = new Label();
@@ -32,7 +47,10 @@ namespace TeknikServis.Ekranlar
             btnParcaVer = new Button();
             btnSiparis = new Button();
             btnGeldi = new Button();
+            btnGarantiKarari = new Button();
+            lblGarantiKarar = new Label();
             lblRolBilgi = new Label();
+            lblGeriBant = new Label();
             pnlGovde = new Panel();
             tlpGovde = new TableLayoutPanel();
             tlpSol = new TableLayoutPanel();
@@ -68,6 +86,10 @@ namespace TeknikServis.Ekranlar
             lblAciliyor = new Label();
             lblOnNotAd = new Label();
             lblOnNot = new Label();
+            lnkAriza = new LinkLabel();
+            lnkAksesuar = new LinkLabel();
+            lnkHasar = new LinkLabel();
+            lnkOnNot = new LinkLabel();
             tlpOnKontrol = new TableLayoutPanel();
             pnlFotolar = new Panel();
             lblFotoBaslik = new Label();
@@ -93,9 +115,26 @@ namespace TeknikServis.Ekranlar
             lblUcret = new Label();
             dgvOdemeler = new DataGridView();
             lblOdemeYok = new Label();
+            lblKargoDonus = new Label();
             pnlGecmis = new Panel();
             lblGecmisBaslik = new Label();
             flpGecmis = new FlowLayoutPanel();
+            btnTamireGeri = new Button();
+            btnVazgecti = new Button();
+            btnTelefonOnay = new Button();
+            btnTelefonRet = new Button();
+            btnOnKontroleGeri = new Button();
+            btnEkTeklif = new Button();
+            btnOnarilamadi = new Button();
+            btnTedarikYok = new Button();
+            pnlNotlar = new Panel();
+            lblNotBaslik = new Label();
+            lblNotBilgi = new Label();
+            lblNotYok = new Label();
+            flpNotlar = new FlowLayoutPanel();
+            txtNot = new TextBox();
+            cmbNotAlici = new ComboBox();
+            btnNotEkle = new Button();
             pnlUst.SuspendLayout();
             pnlButonlar.SuspendLayout();
             flpButonlar.SuspendLayout();
@@ -110,6 +149,7 @@ namespace TeknikServis.Ekranlar
             pnlTeklifler.SuspendLayout();
             pnlTalepler.SuspendLayout();
             pnlOdemeler.SuspendLayout();
+            pnlNotlar.SuspendLayout();
             pnlGecmis.SuspendLayout();
             flpGecmis.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)picModel).BeginInit();
@@ -181,19 +221,28 @@ namespace TeknikServis.Ekranlar
             flpButonlar.Controls.Add(btnParcaVer);
             flpButonlar.Controls.Add(btnSiparis);
             flpButonlar.Controls.Add(btnGeldi);
+            flpButonlar.Controls.Add(btnGarantiKarari);
+            flpButonlar.Controls.Add(btnTamireGeri);
+            flpButonlar.Controls.Add(btnVazgecti);
+            flpButonlar.Controls.Add(btnTelefonOnay);
+            flpButonlar.Controls.Add(btnTelefonRet);
+            flpButonlar.Controls.Add(btnOnKontroleGeri);
+            flpButonlar.Controls.Add(btnEkTeklif);
+            flpButonlar.Controls.Add(btnOnarilamadi);
+            flpButonlar.Controls.Add(btnTedarikYok);
             flpButonlar.Controls.Add(lblRolBilgi);
             flpButonlar.Dock = DockStyle.Fill;
             flpButonlar.Name = "flpButonlar";
             flpButonlar.Padding = new Padding(12, 12, 12, 0);
             flpButonlar.Size = new Size(1000, 64);
             flpButonlar.Tag = "yuzey";
-            flpButonlar.WrapContents = false;
+            flpButonlar.WrapContents = true;
             //
             // btnOnKontrol
             //
             btnOnKontrol.AutoSize = true;
             btnOnKontrol.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnOnKontrol.Margin = new Padding(0, 0, 8, 0);
+            btnOnKontrol.Margin = new Padding(0, 0, 8, 8);
             btnOnKontrol.MinimumSize = new Size(120, 38);
             btnOnKontrol.Name = "btnOnKontrol";
             btnOnKontrol.Padding = new Padding(10, 0, 10, 0);
@@ -206,7 +255,7 @@ namespace TeknikServis.Ekranlar
             //
             btnSonKontrol.AutoSize = true;
             btnSonKontrol.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnSonKontrol.Margin = new Padding(0, 0, 8, 0);
+            btnSonKontrol.Margin = new Padding(0, 0, 8, 8);
             btnSonKontrol.MinimumSize = new Size(120, 38);
             btnSonKontrol.Name = "btnSonKontrol";
             btnSonKontrol.Padding = new Padding(10, 0, 10, 0);
@@ -219,7 +268,7 @@ namespace TeknikServis.Ekranlar
             //
             btnTeslim.AutoSize = true;
             btnTeslim.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnTeslim.Margin = new Padding(0, 0, 8, 0);
+            btnTeslim.Margin = new Padding(0, 0, 8, 8);
             btnTeslim.MinimumSize = new Size(120, 38);
             btnTeslim.Name = "btnTeslim";
             btnTeslim.Padding = new Padding(10, 0, 10, 0);
@@ -232,7 +281,7 @@ namespace TeknikServis.Ekranlar
             //
             btnTeklif.AutoSize = true;
             btnTeklif.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnTeklif.Margin = new Padding(0, 0, 8, 0);
+            btnTeklif.Margin = new Padding(0, 0, 8, 8);
             btnTeklif.MinimumSize = new Size(120, 38);
             btnTeklif.Name = "btnTeklif";
             btnTeklif.Padding = new Padding(10, 0, 10, 0);
@@ -245,7 +294,7 @@ namespace TeknikServis.Ekranlar
             //
             btnParcaIste.AutoSize = true;
             btnParcaIste.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnParcaIste.Margin = new Padding(0, 0, 8, 0);
+            btnParcaIste.Margin = new Padding(0, 0, 8, 8);
             btnParcaIste.MinimumSize = new Size(120, 38);
             btnParcaIste.Name = "btnParcaIste";
             btnParcaIste.Padding = new Padding(10, 0, 10, 0);
@@ -258,7 +307,7 @@ namespace TeknikServis.Ekranlar
             //
             btnTamirBitti.AutoSize = true;
             btnTamirBitti.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnTamirBitti.Margin = new Padding(0, 0, 8, 0);
+            btnTamirBitti.Margin = new Padding(0, 0, 8, 8);
             btnTamirBitti.MinimumSize = new Size(120, 38);
             btnTamirBitti.Name = "btnTamirBitti";
             btnTamirBitti.Padding = new Padding(10, 0, 10, 0);
@@ -271,7 +320,7 @@ namespace TeknikServis.Ekranlar
             //
             btnOnayla.AutoSize = true;
             btnOnayla.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnOnayla.Margin = new Padding(0, 0, 8, 0);
+            btnOnayla.Margin = new Padding(0, 0, 8, 8);
             btnOnayla.MinimumSize = new Size(120, 38);
             btnOnayla.Name = "btnOnayla";
             btnOnayla.Padding = new Padding(10, 0, 10, 0);
@@ -284,7 +333,7 @@ namespace TeknikServis.Ekranlar
             //
             btnReddet.AutoSize = true;
             btnReddet.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnReddet.Margin = new Padding(0, 0, 8, 0);
+            btnReddet.Margin = new Padding(0, 0, 8, 8);
             btnReddet.MinimumSize = new Size(120, 38);
             btnReddet.Name = "btnReddet";
             btnReddet.Padding = new Padding(10, 0, 10, 0);
@@ -296,7 +345,7 @@ namespace TeknikServis.Ekranlar
             //
             btnParcaVer.AutoSize = true;
             btnParcaVer.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnParcaVer.Margin = new Padding(0, 0, 8, 0);
+            btnParcaVer.Margin = new Padding(0, 0, 8, 8);
             btnParcaVer.MinimumSize = new Size(120, 38);
             btnParcaVer.Name = "btnParcaVer";
             btnParcaVer.Padding = new Padding(10, 0, 10, 0);
@@ -309,7 +358,7 @@ namespace TeknikServis.Ekranlar
             //
             btnSiparis.AutoSize = true;
             btnSiparis.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnSiparis.Margin = new Padding(0, 0, 8, 0);
+            btnSiparis.Margin = new Padding(0, 0, 8, 8);
             btnSiparis.MinimumSize = new Size(120, 38);
             btnSiparis.Name = "btnSiparis";
             btnSiparis.Padding = new Padding(10, 0, 10, 0);
@@ -322,7 +371,7 @@ namespace TeknikServis.Ekranlar
             //
             btnGeldi.AutoSize = true;
             btnGeldi.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            btnGeldi.Margin = new Padding(0, 0, 8, 0);
+            btnGeldi.Margin = new Padding(0, 0, 8, 8);
             btnGeldi.MinimumSize = new Size(120, 38);
             btnGeldi.Name = "btnGeldi";
             btnGeldi.Padding = new Padding(10, 0, 10, 0);
@@ -331,13 +380,46 @@ namespace TeknikServis.Ekranlar
             btnGeldi.Text = "Geldi";
             btnGeldi.Click += btnGeldi_Click;
             //
+            // btnGarantiKarari
+            //
+            btnGarantiKarari.AutoSize = true;
+            btnGarantiKarari.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnGarantiKarari.Margin = new Padding(0, 0, 8, 0);
+            btnGarantiKarari.MinimumSize = new Size(120, 38);
+            btnGarantiKarari.Name = "btnGarantiKarari";
+            btnGarantiKarari.Padding = new Padding(10, 0, 10, 0);
+            btnGarantiKarari.TabIndex = 31;
+            btnGarantiKarari.Tag = "vurgu";
+            btnGarantiKarari.Text = "Garanti kararını değiştir";
+            btnGarantiKarari.Visible = false;
+            btnGarantiKarari.Click += btnGarantiKarari_Click;
+            //
+            // lblGarantiKarar
+            //
+            lblGarantiKarar.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            lblGarantiKarar.AutoEllipsis = true;
+            lblGarantiKarar.Location = new Point(16, 38);
+            lblGarantiKarar.Name = "lblGarantiKarar";
+            lblGarantiKarar.Size = new Size(560, 20);
+            lblGarantiKarar.Visible = false;
+            //
             // lblRolBilgi
             //
             lblRolBilgi.AutoSize = true;
-            lblRolBilgi.Margin = new Padding(8, 10, 0, 0);
+            lblRolBilgi.Margin = new Padding(8, 10, 0, 8);
             lblRolBilgi.Name = "lblRolBilgi";
             lblRolBilgi.Tag = "soluk";
             lblRolBilgi.Text = "Durum bilgisi";
+            //
+            // lblGeriBant
+            //
+            lblGeriBant.Dock = DockStyle.Top;
+            lblGeriBant.Name = "lblGeriBant";
+            lblGeriBant.Padding = new Padding(16, 8, 16, 8);
+            lblGeriBant.Size = new Size(1000, 36);
+            lblGeriBant.Tag = "sabit";
+            lblGeriBant.UseMnemonic = false;
+            lblGeriBant.Visible = false;
             //
             // pnlGovde
             //
@@ -377,9 +459,11 @@ namespace TeknikServis.Ekranlar
             tlpSol.Controls.Add(pnlTeklifler, 0, 3);
             tlpSol.Controls.Add(pnlTalepler, 0, 4);
             tlpSol.Controls.Add(pnlOdemeler, 0, 5);
+            tlpSol.Controls.Add(pnlNotlar, 0, 6);
             tlpSol.Margin = new Padding(0, 0, 8, 0);
             tlpSol.Name = "tlpSol";
-            tlpSol.RowCount = 6;
+            tlpSol.RowCount = 7;
+            tlpSol.RowStyles.Add(new RowStyle());
             tlpSol.RowStyles.Add(new RowStyle());
             tlpSol.RowStyles.Add(new RowStyle());
             tlpSol.RowStyles.Add(new RowStyle());
@@ -555,7 +639,8 @@ namespace TeknikServis.Ekranlar
             //
             tlpCihazBilgi.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             tlpCihazBilgi.ColumnCount = 4;
-            tlpCihazBilgi.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78F));
+            tlpCihazBilgi.Resize += tlpCihazBilgi_Resize;
+            tlpCihazBilgi.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 64F));
             tlpCihazBilgi.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60.5F));
             tlpCihazBilgi.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 84F));
             tlpCihazBilgi.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 39.5F));
@@ -687,6 +772,46 @@ namespace TeknikServis.Ekranlar
             lblOnNot.Name = "lblOnNot";
             lblOnNot.Text = "—";
             //
+            // lnkAriza
+            //
+            lnkAriza.Dock = DockStyle.Fill;
+            lnkAriza.Name = "lnkAriza";
+            lnkAriza.TabStop = true;
+            lnkAriza.Text = "… devamı";
+            lnkAriza.TextAlign = ContentAlignment.MiddleLeft;
+            lnkAriza.Visible = false;
+            lnkAriza.LinkClicked += lnkDevam_LinkClicked;
+            //
+            // lnkAksesuar
+            //
+            lnkAksesuar.Dock = DockStyle.Fill;
+            lnkAksesuar.Name = "lnkAksesuar";
+            lnkAksesuar.TabStop = true;
+            lnkAksesuar.Text = "… devamı";
+            lnkAksesuar.TextAlign = ContentAlignment.MiddleLeft;
+            lnkAksesuar.Visible = false;
+            lnkAksesuar.LinkClicked += lnkDevam_LinkClicked;
+            //
+            // lnkHasar
+            //
+            lnkHasar.Dock = DockStyle.Fill;
+            lnkHasar.Name = "lnkHasar";
+            lnkHasar.TabStop = true;
+            lnkHasar.Text = "… devamı";
+            lnkHasar.TextAlign = ContentAlignment.MiddleLeft;
+            lnkHasar.Visible = false;
+            lnkHasar.LinkClicked += lnkDevam_LinkClicked;
+            //
+            // lnkOnNot
+            //
+            lnkOnNot.Dock = DockStyle.Fill;
+            lnkOnNot.Name = "lnkOnNot";
+            lnkOnNot.TabStop = true;
+            lnkOnNot.Text = "… devamı";
+            lnkOnNot.TextAlign = ContentAlignment.MiddleLeft;
+            lnkOnNot.Visible = false;
+            lnkOnNot.LinkClicked += lnkDevam_LinkClicked;
+            //
             // tlpOnKontrol
             //
             tlpOnKontrol.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
@@ -695,23 +820,32 @@ namespace TeknikServis.Ekranlar
             tlpOnKontrol.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             tlpOnKontrol.Controls.Add(lblArizaAd, 0, 0);
             tlpOnKontrol.Controls.Add(lblAriza, 1, 0);
-            tlpOnKontrol.Controls.Add(lblAksesuarAd, 0, 1);
-            tlpOnKontrol.Controls.Add(lblAksesuar, 1, 1);
-            tlpOnKontrol.Controls.Add(lblHasarAd, 0, 2);
-            tlpOnKontrol.Controls.Add(lblHasar, 1, 2);
-            tlpOnKontrol.Controls.Add(lblAciliyorAd, 0, 3);
-            tlpOnKontrol.Controls.Add(lblAciliyor, 1, 3);
-            tlpOnKontrol.Controls.Add(lblOnNotAd, 0, 4);
-            tlpOnKontrol.Controls.Add(lblOnNot, 1, 4);
+            tlpOnKontrol.Controls.Add(lblAksesuarAd, 0, 2);
+            tlpOnKontrol.Controls.Add(lblAksesuar, 1, 2);
+            tlpOnKontrol.Controls.Add(lblHasarAd, 0, 4);
+            tlpOnKontrol.Controls.Add(lblHasar, 1, 4);
+            tlpOnKontrol.Controls.Add(lblAciliyorAd, 0, 6);
+            tlpOnKontrol.Controls.Add(lblAciliyor, 1, 6);
+            tlpOnKontrol.Controls.Add(lblOnNotAd, 0, 7);
+            tlpOnKontrol.Controls.Add(lblOnNot, 1, 7);
+            tlpOnKontrol.Controls.Add(lnkAriza, 1, 1);
+            tlpOnKontrol.Controls.Add(lnkAksesuar, 1, 3);
+            tlpOnKontrol.Controls.Add(lnkHasar, 1, 5);
+            tlpOnKontrol.Controls.Add(lnkOnNot, 1, 8);
             tlpOnKontrol.Location = new Point(16, 44);
             tlpOnKontrol.Name = "tlpOnKontrol";
-            tlpOnKontrol.RowCount = 5;
-            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Percent, 20.00F));
-            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Percent, 20.00F));
-            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Percent, 20.00F));
-            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Percent, 20.00F));
-            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Percent, 20.00F));
+            tlpOnKontrol.RowCount = 9;
+            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Absolute, 0F));
+            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Absolute, 0F));
+            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Absolute, 0F));
+            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Absolute, 24F));
+            tlpOnKontrol.RowStyles.Add(new RowStyle(SizeType.Absolute, 0F));
             tlpOnKontrol.Size = new Size(560, 120);
+            tlpOnKontrol.Resize += tlpOnKontrol_Resize;
             //
             // pnlFotolar
             //
@@ -833,6 +967,7 @@ namespace TeknikServis.Ekranlar
             pnlTeklifler.Controls.Add(lblTeklifYok);
             pnlTeklifler.Controls.Add(dgvTeklifler);
             pnlTeklifler.Controls.Add(lblTeklifBaslik);
+            pnlTeklifler.Controls.Add(lblGarantiKarar);
             pnlTeklifler.Margin = new Padding(0, 0, 0, 12);
             pnlTeklifler.Name = "pnlTeklifler";
             pnlTeklifler.Size = new Size(592, 176);
@@ -912,13 +1047,14 @@ namespace TeknikServis.Ekranlar
             // pnlOdemeler
             //
             pnlOdemeler.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlOdemeler.Controls.Add(lblKargoDonus);
             pnlOdemeler.Controls.Add(lblOdemeYok);
             pnlOdemeler.Controls.Add(lblUcret);
             pnlOdemeler.Controls.Add(dgvOdemeler);
             pnlOdemeler.Controls.Add(lblOdemeBaslik);
             pnlOdemeler.Margin = new Padding(0, 0, 0, 12);
             pnlOdemeler.Name = "pnlOdemeler";
-            pnlOdemeler.Size = new Size(592, 150);
+            pnlOdemeler.Size = new Size(592, 218);
             pnlOdemeler.Tag = "yuzey";
             //
             // lblOdemeBaslik
@@ -961,6 +1097,15 @@ namespace TeknikServis.Ekranlar
             lblOdemeYok.Tag = "soluk";
             lblOdemeYok.Text = "Henüz ödeme alınmadı.";
             //
+            // lblKargoDonus
+            //
+            lblKargoDonus.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            lblKargoDonus.Location = new Point(16, 146);
+            lblKargoDonus.Name = "lblKargoDonus";
+            lblKargoDonus.Size = new Size(560, 62);
+            lblKargoDonus.Text = "Geliş: elden\nDönüş: elden";
+            lblKargoDonus.TextAlign = ContentAlignment.TopLeft;
+            //
             // pnlGecmis
             //
             pnlGecmis.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
@@ -991,12 +1136,371 @@ namespace TeknikServis.Ekranlar
             flpGecmis.WrapContents = false;
             flpGecmis.Resize += flpGecmis_Resize;
             //
+            // picFoto5
+            //
+            picFoto5.BorderStyle = BorderStyle.FixedSingle;
+            picFoto5.Click += picFoto_Click;
+            picFoto5.Location = new Point(16, 194);
+            picFoto5.Name = "picFoto5";
+            picFoto5.Size = new Size(130, 96);
+            picFoto5.SizeMode = PictureBoxSizeMode.Zoom;
+            picFoto5.Visible = false;
+            pnlFotolar.Controls.Add(picFoto5);
+            //
+            // lblFoto5
+            //
+            lblFoto5.AutoEllipsis = true;
+            lblFoto5.Font = new Font("Segoe UI", 8.5F);
+            lblFoto5.Location = new Point(16, 294);
+            lblFoto5.Name = "lblFoto5";
+            lblFoto5.Size = new Size(130, 20);
+            lblFoto5.Tag = "soluk";
+            lblFoto5.Visible = false;
+            pnlFotolar.Controls.Add(lblFoto5);
+            //
+            // picFoto6
+            //
+            picFoto6.BorderStyle = BorderStyle.FixedSingle;
+            picFoto6.Click += picFoto_Click;
+            picFoto6.Location = new Point(156, 194);
+            picFoto6.Name = "picFoto6";
+            picFoto6.Size = new Size(130, 96);
+            picFoto6.SizeMode = PictureBoxSizeMode.Zoom;
+            picFoto6.Visible = false;
+            pnlFotolar.Controls.Add(picFoto6);
+            //
+            // lblFoto6
+            //
+            lblFoto6.AutoEllipsis = true;
+            lblFoto6.Font = new Font("Segoe UI", 8.5F);
+            lblFoto6.Location = new Point(156, 294);
+            lblFoto6.Name = "lblFoto6";
+            lblFoto6.Size = new Size(130, 20);
+            lblFoto6.Tag = "soluk";
+            lblFoto6.Visible = false;
+            pnlFotolar.Controls.Add(lblFoto6);
+            //
+            // picFoto7
+            //
+            picFoto7.BorderStyle = BorderStyle.FixedSingle;
+            picFoto7.Click += picFoto_Click;
+            picFoto7.Location = new Point(296, 194);
+            picFoto7.Name = "picFoto7";
+            picFoto7.Size = new Size(130, 96);
+            picFoto7.SizeMode = PictureBoxSizeMode.Zoom;
+            picFoto7.Visible = false;
+            pnlFotolar.Controls.Add(picFoto7);
+            //
+            // lblFoto7
+            //
+            lblFoto7.AutoEllipsis = true;
+            lblFoto7.Font = new Font("Segoe UI", 8.5F);
+            lblFoto7.Location = new Point(296, 294);
+            lblFoto7.Name = "lblFoto7";
+            lblFoto7.Size = new Size(130, 20);
+            lblFoto7.Tag = "soluk";
+            lblFoto7.Visible = false;
+            pnlFotolar.Controls.Add(lblFoto7);
+            //
+            // picFoto8
+            //
+            picFoto8.BorderStyle = BorderStyle.FixedSingle;
+            picFoto8.Click += picFoto_Click;
+            picFoto8.Location = new Point(436, 194);
+            picFoto8.Name = "picFoto8";
+            picFoto8.Size = new Size(130, 96);
+            picFoto8.SizeMode = PictureBoxSizeMode.Zoom;
+            picFoto8.Visible = false;
+            pnlFotolar.Controls.Add(picFoto8);
+            //
+            // lblFoto8
+            //
+            lblFoto8.AutoEllipsis = true;
+            lblFoto8.Font = new Font("Segoe UI", 8.5F);
+            lblFoto8.Location = new Point(436, 294);
+            lblFoto8.Name = "lblFoto8";
+            lblFoto8.Size = new Size(130, 20);
+            lblFoto8.Tag = "soluk";
+            lblFoto8.Visible = false;
+            pnlFotolar.Controls.Add(lblFoto8);
+            //
+            // lblFotoTeknisyen
+            //
+            lblFotoTeknisyen.AutoSize = true;
+            lblFotoTeknisyen.Location = new Point(16, 168);
+            lblFotoTeknisyen.Name = "lblFotoTeknisyen";
+            lblFotoTeknisyen.Tag = "soluk";
+            lblFotoTeknisyen.Text = "Teknisyen fotoğrafları";
+            lblFotoTeknisyen.Visible = false;
+            pnlFotolar.Controls.Add(lblFotoTeknisyen);
+            //
+            // btnFotoDuzenle
+            //
+            btnFotoDuzenle.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnFotoDuzenle.Click += btnFotoDuzenle_Click;
+            btnFotoDuzenle.Location = new Point(466, 8);
+            btnFotoDuzenle.Name = "btnFotoDuzenle";
+            btnFotoDuzenle.Size = new Size(110, 30);
+            btnFotoDuzenle.Text = "Düzenle";
+            btnFotoDuzenle.Visible = false;
+            pnlFotolar.Controls.Add(btnFotoDuzenle);
+            pnlFotolar.Resize += pnlFotolar_Resize;
+            //
+            // btnKaydiDuzenle
+            //
+            btnKaydiDuzenle.AutoSize = true;
+            btnKaydiDuzenle.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnKaydiDuzenle.Click += btnKaydiDuzenle_Click;
+            btnKaydiDuzenle.Margin = new Padding(8, 0, 0, 0);
+            btnKaydiDuzenle.MinimumSize = new Size(96, 34);
+            btnKaydiDuzenle.Name = "btnKaydiDuzenle";
+            btnKaydiDuzenle.Padding = new Padding(6, 0, 6, 0);
+            btnKaydiDuzenle.TabIndex = 40;
+            btnKaydiDuzenle.Text = "Kaydı düzenle";
+            btnKaydiDuzenle.Visible = false;
+            //
+            // btnTeknisyenDegistir
+            //
+            btnTeknisyenDegistir.AutoSize = true;
+            btnTeknisyenDegistir.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnTeknisyenDegistir.Click += btnTeknisyenDegistir_Click;
+            btnTeknisyenDegistir.Margin = new Padding(8, 0, 0, 0);
+            btnTeknisyenDegistir.MinimumSize = new Size(96, 34);
+            btnTeknisyenDegistir.Name = "btnTeknisyenDegistir";
+            btnTeknisyenDegistir.Padding = new Padding(6, 0, 6, 0);
+            btnTeknisyenDegistir.TabIndex = 41;
+            btnTeknisyenDegistir.Text = "Teknisyen değiştir";
+            btnTeknisyenDegistir.Visible = false;
+            //
+            // btnKabulFisi
+            //
+            btnKabulFisi.AutoSize = true;
+            btnKabulFisi.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnKabulFisi.Click += btnKabulFisi_Click;
+            btnKabulFisi.Margin = new Padding(8, 0, 0, 0);
+            btnKabulFisi.MinimumSize = new Size(96, 34);
+            btnKabulFisi.Name = "btnKabulFisi";
+            btnKabulFisi.Padding = new Padding(6, 0, 6, 0);
+            btnKabulFisi.TabIndex = 42;
+            btnKabulFisi.Text = "Kabul fişi";
+            btnKabulFisi.Visible = false;
+            //
+            // btnTeslimFisi
+            //
+            btnTeslimFisi.AutoSize = true;
+            btnTeslimFisi.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnTeslimFisi.Click += btnTeslimFisi_Click;
+            btnTeslimFisi.Margin = new Padding(8, 0, 0, 0);
+            btnTeslimFisi.MinimumSize = new Size(96, 34);
+            btnTeslimFisi.Name = "btnTeslimFisi";
+            btnTeslimFisi.Padding = new Padding(6, 0, 6, 0);
+            btnTeslimFisi.TabIndex = 43;
+            btnTeslimFisi.Text = "Teslim fişi";
+            btnTeslimFisi.Visible = false;
+            //
+            // flpUstDugmeler
+            //
+            flpUstDugmeler.AutoSize = true;
+            flpUstDugmeler.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            flpUstDugmeler.Controls.Add(btnKaydiDuzenle);
+            flpUstDugmeler.Controls.Add(btnTeknisyenDegistir);
+            flpUstDugmeler.Controls.Add(btnKabulFisi);
+            flpUstDugmeler.Controls.Add(btnTeslimFisi);
+            flpUstDugmeler.Dock = DockStyle.Right;
+            flpUstDugmeler.Name = "flpUstDugmeler";
+            flpUstDugmeler.Padding = new Padding(0, 13, 16, 0);
+            flpUstDugmeler.WrapContents = false;
+            pnlUst.Controls.Add(flpUstDugmeler);
+            //
+            // btnTamireGeri
+            //
+            btnTamireGeri.AutoSize = true;
+            btnTamireGeri.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnTamireGeri.Margin = new Padding(0, 0, 8, 8);
+            btnTamireGeri.MinimumSize = new Size(120, 38);
+            btnTamireGeri.Name = "btnTamireGeri";
+            btnTamireGeri.Padding = new Padding(10, 0, 10, 0);
+            btnTamireGeri.TabIndex = 31;
+            btnTamireGeri.Text = "Tamire geri gönder";
+            btnTamireGeri.Click += btnTamireGeri_Click;
+            //
+            // btnVazgecti
+            //
+            btnVazgecti.AutoSize = true;
+            btnVazgecti.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnVazgecti.Margin = new Padding(0, 0, 8, 8);
+            btnVazgecti.MinimumSize = new Size(120, 38);
+            btnVazgecti.Name = "btnVazgecti";
+            btnVazgecti.Padding = new Padding(10, 0, 10, 0);
+            btnVazgecti.TabIndex = 32;
+            btnVazgecti.Text = "Müşteri vazgeçti";
+            btnVazgecti.Click += btnVazgecti_Click;
+            //
+            // btnTelefonOnay
+            //
+            btnTelefonOnay.AutoSize = true;
+            btnTelefonOnay.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnTelefonOnay.Margin = new Padding(0, 0, 8, 8);
+            btnTelefonOnay.MinimumSize = new Size(120, 38);
+            btnTelefonOnay.Name = "btnTelefonOnay";
+            btnTelefonOnay.Padding = new Padding(10, 0, 10, 0);
+            btnTelefonOnay.TabIndex = 33;
+            btnTelefonOnay.Tag = "vurgu";
+            btnTelefonOnay.Text = "Müşteri adına onayla";
+            btnTelefonOnay.Click += btnTelefonOnay_Click;
+            //
+            // btnTelefonRet
+            //
+            btnTelefonRet.AutoSize = true;
+            btnTelefonRet.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnTelefonRet.Margin = new Padding(0, 0, 8, 8);
+            btnTelefonRet.MinimumSize = new Size(120, 38);
+            btnTelefonRet.Name = "btnTelefonRet";
+            btnTelefonRet.Padding = new Padding(10, 0, 10, 0);
+            btnTelefonRet.TabIndex = 34;
+            btnTelefonRet.Text = "Müşteri adına reddet";
+            btnTelefonRet.Click += btnTelefonRet_Click;
+            //
+            // btnOnKontroleGeri
+            //
+            btnOnKontroleGeri.AutoSize = true;
+            btnOnKontroleGeri.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnOnKontroleGeri.Margin = new Padding(0, 0, 8, 8);
+            btnOnKontroleGeri.MinimumSize = new Size(120, 38);
+            btnOnKontroleGeri.Name = "btnOnKontroleGeri";
+            btnOnKontroleGeri.Padding = new Padding(10, 0, 10, 0);
+            btnOnKontroleGeri.TabIndex = 35;
+            btnOnKontroleGeri.Text = "Ön kontrole geri gönder";
+            btnOnKontroleGeri.Click += btnOnKontroleGeri_Click;
+            //
+            // btnEkTeklif
+            //
+            btnEkTeklif.AutoSize = true;
+            btnEkTeklif.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnEkTeklif.Margin = new Padding(0, 0, 8, 8);
+            btnEkTeklif.MinimumSize = new Size(120, 38);
+            btnEkTeklif.Name = "btnEkTeklif";
+            btnEkTeklif.Padding = new Padding(10, 0, 10, 0);
+            btnEkTeklif.TabIndex = 36;
+            btnEkTeklif.Text = "Ek teklif";
+            btnEkTeklif.Click += btnEkTeklif_Click;
+            //
+            // btnOnarilamadi
+            //
+            btnOnarilamadi.AutoSize = true;
+            btnOnarilamadi.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnOnarilamadi.Margin = new Padding(0, 0, 8, 8);
+            btnOnarilamadi.MinimumSize = new Size(120, 38);
+            btnOnarilamadi.Name = "btnOnarilamadi";
+            btnOnarilamadi.Padding = new Padding(10, 0, 10, 0);
+            btnOnarilamadi.TabIndex = 37;
+            btnOnarilamadi.Text = "Onarılamadı";
+            btnOnarilamadi.Click += btnOnarilamadi_Click;
+            //
+            // btnTedarikYok
+            //
+            btnTedarikYok.AutoSize = true;
+            btnTedarikYok.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            btnTedarikYok.Margin = new Padding(0, 0, 8, 8);
+            btnTedarikYok.MinimumSize = new Size(120, 38);
+            btnTedarikYok.Name = "btnTedarikYok";
+            btnTedarikYok.Padding = new Padding(10, 0, 10, 0);
+            btnTedarikYok.TabIndex = 38;
+            btnTedarikYok.Text = "Tedarik edilemiyor";
+            btnTedarikYok.Click += btnTedarikYok_Click;
+            //
+            // pnlNotlar
+            //
+            pnlNotlar.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlNotlar.Controls.Add(lblNotYok);
+            pnlNotlar.Controls.Add(flpNotlar);
+            pnlNotlar.Controls.Add(txtNot);
+            pnlNotlar.Controls.Add(cmbNotAlici);
+            pnlNotlar.Controls.Add(btnNotEkle);
+            pnlNotlar.Controls.Add(lblNotBilgi);
+            pnlNotlar.Controls.Add(lblNotBaslik);
+            pnlNotlar.Margin = new Padding(0, 0, 0, 12);
+            pnlNotlar.Name = "pnlNotlar";
+            pnlNotlar.Size = new Size(592, 330);
+            pnlNotlar.Tag = "yuzey";
+            pnlNotlar.Visible = false;
+            //
+            // lblNotBaslik
+            //
+            lblNotBaslik.AutoSize = true;
+            lblNotBaslik.Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold);
+            lblNotBaslik.Location = new Point(16, 12);
+            lblNotBaslik.Name = "lblNotBaslik";
+            lblNotBaslik.Text = "Personel notları";
+            //
+            // lblNotBilgi
+            //
+            lblNotBilgi.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lblNotBilgi.Location = new Point(316, 14);
+            lblNotBilgi.Name = "lblNotBilgi";
+            lblNotBilgi.Size = new Size(260, 20);
+            lblNotBilgi.Tag = "soluk";
+            lblNotBilgi.Text = "Müşteri bu notları görmez";
+            lblNotBilgi.TextAlign = ContentAlignment.MiddleRight;
+            //
+            // flpNotlar
+            //
+            flpNotlar.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            flpNotlar.AutoScroll = true;
+            flpNotlar.FlowDirection = FlowDirection.TopDown;
+            flpNotlar.Location = new Point(16, 44);
+            flpNotlar.Name = "flpNotlar";
+            flpNotlar.Size = new Size(560, 178);
+            flpNotlar.Tag = "yuzey";
+            flpNotlar.WrapContents = false;
+            flpNotlar.Resize += flpNotlar_Resize;
+            //
+            // lblNotYok
+            //
+            lblNotYok.AutoSize = true;
+            lblNotYok.Location = new Point(20, 52);
+            lblNotYok.Name = "lblNotYok";
+            lblNotYok.Tag = "soluk";
+            lblNotYok.Text = "Henüz not yok.";
+            //
+            // txtNot
+            //
+            txtNot.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            txtNot.Location = new Point(16, 230);
+            txtNot.MaxLength = 500;
+            txtNot.Multiline = true;
+            txtNot.Name = "txtNot";
+            txtNot.PlaceholderText = "Not yazın";
+            txtNot.ScrollBars = ScrollBars.Vertical;
+            txtNot.Size = new Size(560, 46);
+            txtNot.TabIndex = 13;
+            //
+            // cmbNotAlici
+            //
+            cmbNotAlici.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            cmbNotAlici.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbNotAlici.Location = new Point(16, 287);
+            cmbNotAlici.Name = "cmbNotAlici";
+            cmbNotAlici.Size = new Size(200, 25);
+            cmbNotAlici.TabIndex = 14;
+            //
+            // btnNotEkle
+            //
+            btnNotEkle.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            btnNotEkle.Location = new Point(466, 284);
+            btnNotEkle.Name = "btnNotEkle";
+            btnNotEkle.Size = new Size(110, 32);
+            btnNotEkle.TabIndex = 15;
+            btnNotEkle.Text = "Not ekle";
+            btnNotEkle.Click += btnNotEkle_Click;
+            //
             // ServisDetayi
             //
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             Controls.Add(pnlGovde);
             Controls.Add(pnlButonlar);
+            Controls.Add(lblGeriBant);
             Controls.Add(pnlUst);
             Font = new Font("Segoe UI", 10F);
             Name = "ServisDetayi";
@@ -1012,6 +1516,8 @@ namespace TeknikServis.Ekranlar
             ((System.ComponentModel.ISupportInitialize)dgvOdemeler).EndInit();
             flpGecmis.ResumeLayout(false);
             flpGecmis.PerformLayout();
+            pnlNotlar.ResumeLayout(false);
+            pnlNotlar.PerformLayout();
             pnlGecmis.ResumeLayout(false);
             pnlGecmis.PerformLayout();
             pnlOdemeler.ResumeLayout(false);
@@ -1064,7 +1570,10 @@ namespace TeknikServis.Ekranlar
         private Button btnParcaVer;
         private Button btnSiparis;
         private Button btnGeldi;
+        private Button btnGarantiKarari;
+        private Label lblGarantiKarar;
         private Label lblRolBilgi;
+        private Label lblGeriBant;
         private Panel pnlGovde;
         private TableLayoutPanel tlpGovde;
         private TableLayoutPanel tlpSol;
@@ -1100,6 +1609,10 @@ namespace TeknikServis.Ekranlar
         private Label lblAciliyor;
         private Label lblOnNotAd;
         private Label lblOnNot;
+        private LinkLabel lnkAriza;
+        private LinkLabel lnkAksesuar;
+        private LinkLabel lnkHasar;
+        private LinkLabel lnkOnNot;
         private TableLayoutPanel tlpOnKontrol;
         private Panel pnlFotolar;
         private Label lblFotoBaslik;
@@ -1125,8 +1638,40 @@ namespace TeknikServis.Ekranlar
         private Label lblUcret;
         private DataGridView dgvOdemeler;
         private Label lblOdemeYok;
+        private Label lblKargoDonus;
         private Panel pnlGecmis;
         private Label lblGecmisBaslik;
         private FlowLayoutPanel flpGecmis;
+        private PictureBox picFoto5;
+        private Label lblFoto5;
+        private PictureBox picFoto6;
+        private Label lblFoto6;
+        private PictureBox picFoto7;
+        private Label lblFoto7;
+        private PictureBox picFoto8;
+        private Label lblFoto8;
+        private Label lblFotoTeknisyen;
+        private Button btnFotoDuzenle;
+        private FlowLayoutPanel flpUstDugmeler;
+        private Button btnKaydiDuzenle;
+        private Button btnTeknisyenDegistir;
+        private Button btnKabulFisi;
+        private Button btnTeslimFisi;
+        private Button btnTamireGeri;
+        private Button btnVazgecti;
+        private Button btnTelefonOnay;
+        private Button btnTelefonRet;
+        private Button btnOnKontroleGeri;
+        private Button btnEkTeklif;
+        private Button btnOnarilamadi;
+        private Button btnTedarikYok;
+        private Panel pnlNotlar;
+        private Label lblNotBaslik;
+        private Label lblNotBilgi;
+        private Label lblNotYok;
+        private FlowLayoutPanel flpNotlar;
+        private TextBox txtNot;
+        private ComboBox cmbNotAlici;
+        private Button btnNotEkle;
     }
 }

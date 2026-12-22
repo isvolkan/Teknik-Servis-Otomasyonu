@@ -69,14 +69,30 @@ namespace TeknikServis.Formlar
                 MessageBox.Show(this, "Bir parça seçin.", "Parça iste", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+            if (SayiKutusu.IlkHata(nudAdet) is { } sayiHatasi)
+            {
+                MessageBox.Show(this, sayiHatasi, "Parça iste", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            int adet = (int)nudAdet.Value;
+            if (adet <= ServisIslemleri.EnCokParcaAdedi)
+            {
+                int acik = ServisIslemleri.AcikTalepAdedi(servisId, p.Id);
+                string uyari = (acik > 0 ? $"Bu kayıtta aynı parça için sonuçlanmamış talep zaten var ({acik} adet).\n" : "") +
+                               (adet > p.Stok ? $"Depoda {p.Stok} adet var, {adet} istiyorsunuz; sipariş gerekecek.\n" : "");
+                if (uyari != "" &&
+                    MessageBox.Show(this, uyari + (acik > 0 ? "Yeni bir talep daha açılsın mı?" : "Talep açılsın mı?"), "Parça iste",
+                                    MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                                    acik > 0 ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1) != DialogResult.Yes) return;
+            }
             try
             {
-                ServisIslemleri.ParcaIste(servisId, p.Id, (int)nudAdet.Value);
+                ServisIslemleri.ParcaIste(servisId, p.Id, adet);
                 DialogResult = DialogResult.OK;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Parça iste", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, HataBildirimi.Cevir(ex), "Parça iste", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

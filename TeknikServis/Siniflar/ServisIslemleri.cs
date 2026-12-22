@@ -5,11 +5,11 @@ using Microsoft.Data.Sqlite;
 namespace TeknikServis.Siniflar
 {
     /// <summary>
-    /// Servis Detayı butonlarının veritabanı işleri (PROJE-PLANI.md "Servis akışı" buton → durum tablosu).
+    /// Servis Detayı butonlarının veritabanı işleri.
     /// Her işlem tek transaction içinde yapılır; durum değişikliği ServisHareketleri'ne yazılır.
     /// Kayıt bu arada başka biri tarafından değiştirildiyse hata fırlatılır (ekran yenilenmeli).
     /// </summary>
-    public static class ServisIslemleri
+    public static partial class ServisIslemleri
     {
         public const int EnFazlaFoto = 4;
 
@@ -21,13 +21,15 @@ namespace TeknikServis.Siniflar
         /// <summary>Kabul edildi → Ön kontrol. Seçilen fotoğraflar Fotograflar/ klasörüne kopyalanır.</summary>
         public static void OnKontroluTamamla(int servisId, IEnumerable<string> fotoYollari)
         {
+            RolKontrol(Rol.Kabul);
             var kopyalananlar = new List<string>();
             try
             {
                 Islem((b, t) =>
                 {
                     string fisNo = FisNo(b, t, servisId);
-                    long mevcut = Convert.ToInt64(Tek(b, t, "SELECT COUNT(*) FROM ServisFotograflari WHERE ServisID = @s", ("@s", servisId)));
+                    DurumKontrol(b, t, servisId, Durumlar.KabulEdildi);
+                    long mevcut = Convert.ToInt64(Tek(b, t, "SELECT COUNT(*) FROM ServisFotograflari WHERE ServisID = @s AND Tur = 'Kabul'", ("@s", servisId)));
                     foreach (string yol in fotoYollari ?? Enumerable.Empty<string>())
                     {
                         if (mevcut >= EnFazlaFoto) break;
@@ -45,7 +47,7 @@ namespace TeknikServis.Siniflar
             {
                 // İşlem geri alındıysa kopyalanan dosyalar da kalmasın
                 foreach (string dosya in kopyalananlar)
-                    try { File.Delete(Path.Combine(Veritabani.FotoKlasoru, dosya)); } catch { /* önemsiz */ }
+                    try { DosyaIslemleri.Sil(Path.Combine(Veritabani.FotoKlasoru, dosya)); } catch { /* önemsiz */ }
                 throw;
             }
         }
@@ -53,6 +55,7 @@ namespace TeknikServis.Siniflar
         /// <summary>Son kontrol → Teslime hazır; müşteriye bildirim.</summary>
         public static void SonKontrolTamam(int servisId) => Islem((b, t) =>
         {
+            RolKontrol(Rol.Kabul);
             DurumDegistir(b, t, servisId, Durumlar.SonKontrol, Durumlar.TeslimeHazir, "Son kontrol tamam");
             Bildirim(b, t, servisId, $"{FisNo(b, t, servisId)} numaralı cihazınız teslime hazır.");
         });
@@ -64,10 +67,21 @@ namespace TeknikServis.Siniflar
         {
             if (secenekler == null || secenekler.Count == 0)
                 throw new InvalidOperationException("En az bir seçenek girilmeli.");
+            if (secenekler.Any(s => s.Tutar < 0))
+                throw new InvalidOperationException("Teklif tutarı negatif olamaz.");
+            if (secenekler.FirstOrDefault(s => s.Tutar <= 0) is { } bos)
+                throw new InvalidOperationException($"{bos.Secenek} seçeneğinin tutarı 0 ₺. Toplamı 0 ₺ olan teklif gönderilemez; tutar girin.");
+            secenekler = secenekler.Select(s => s with
+            {
+                Aciklama = GirdiDenetimi.Zorunlu("Teklif açıklaması", s.Aciklama, GirdiDenetimi.GerekceSiniri,
+                                                 $"{s.Secenek} seçeneği için açıklama yazın.")
+            }).ToList();
 
             Islem((b, t) =>
             {
                 AtananKontrol(b, t, servisId);
+                DurumKontrol(b, t, servisId, Durumlar.OnKontrol);
+                GarantiIslemleri.TeklifDenetle(b, t, servisId);
                 string simdi = Simdi();
                 // Önceden kalmış yanıtlanmamış teklif varsa yenileriyle değiştir
                 Komut(b, t, "DELETE FROM Teklifler WHERE ServisID = @s AND Durum = 'Bekliyor'", ("@s", servisId));
@@ -82,28 +96,48 @@ namespace TeknikServis.Siniflar
             });
         }
 
+        public const int EnCokParcaAdedi = 20;
+
         /// <summary>Tamirde iken parça talebi (durum değişmez, talep Bekliyor).</summary>
         public static void ParcaIste(int servisId, int parcaId, int adet) => Islem((b, t) =>
         {
             AtananKontrol(b, t, servisId);
+            if (adet <= 0) throw new InvalidOperationException("Parça adedi en az 1 olmalı.");
+            if (adet > EnCokParcaAdedi)
+                throw new InvalidOperationException($"Tek talepte en çok {EnCokParcaAdedi} adet istenebilir ({adet} yazdınız).");
             DurumKontrol(b, t, servisId, Durumlar.Tamirde);
             Komut(b, t, "INSERT INTO ParcaTalepleri (ServisID, ParcaID, Adet, TalepEdenID, Durum, TalepTarihi) " +
                         "VALUES (@s, @p, @a, @k, 'Bekliyor', @t)",
                   ("@s", servisId), ("@p", parcaId), ("@a", adet), ("@k", Oturum.Id), ("@t", Simdi()));
         });
 
-        /// <summary>Tamirde → Son kontrol.</summary>
+        /// <summary>Kayıtta bu parça için depodan yanıt ya da sipariş bekleyen toplam adet.</summary>
+        public static int AcikTalepAdedi(int servisId, int parcaId) => Convert.ToInt32(Veritabani.Deger(
+            "SELECT IFNULL(SUM(Adet), 0) FROM ParcaTalepleri WHERE ServisID = @s AND ParcaID = @p AND Durum IN (@b, @d)",
+            ("@s", servisId), ("@p", parcaId), ("@b", TalepDurumu.Bekliyor), ("@d", TalepDurumu.SiparisEdildi)));
+
+        /// <summary>Tamirde → Son kontrol. Bekleyen parça talepleri iptal olur; açık sipariş varsa hata.</summary>
         public static void TamirBitti(int servisId) => Islem((b, t) =>
         {
             AtananKontrol(b, t, servisId);
+            if (AcikSiparis(b, t, servisId) > 0)
+                throw new InvalidOperationException("Bu kayıt için sipariş edilmiş parça bekleniyor. Parça gelmeden ya da depo siparişi kapatmadan tamir bitirilemez.");
             DurumDegistir(b, t, servisId, Durumlar.Tamirde, Durumlar.SonKontrol, "Tamir bitti");
+            Komut(b, t, "UPDATE ParcaTalepleri SET Durum = @i, SonucTarihi = @t WHERE ServisID = @s AND Durum = @b",
+                  ("@i", TalepDurumu.Iptal), ("@t", Simdi()), ("@s", servisId), ("@b", TalepDurumu.Bekliyor));
         });
 
         // ================= Müşteri =================
 
-        /// <summary>Teklif bekliyor → Tamirde; seçilen teklif Onaylandı, diğerleri Reddedildi.</summary>
-        public static void SecenegiOnayla(int servisId, int teklifId) => Islem((b, t) =>
+        /// <summary>
+        /// Teklif bekliyor → Tamirde (açık sipariş varsa Parça bekliyor); seçilen teklif Onaylandı, diğerleri Reddedildi.
+        /// Ücret onaylı kalemlerin toplamıdır, garantide yalnız ek kalemler ücretlidir.
+        /// </summary>
+        public static void SecenegiOnayla(int servisId, int teklifId, OnayKanali kanal = OnayKanali.Musteri,
+                                          string gorusmeNotu = null) => Islem((b, t) =>
         {
+            KanalKontrol(b, t, servisId, kanal, gorusmeNotu);
+            long ekNo = BekleyenEkNo(b, t, servisId);
             var satir = Tek(b, t, "SELECT Secenek || '|' || Tutar FROM Teklifler WHERE TeklifID = @id AND ServisID = @s AND Durum = 'Bekliyor'",
                             ("@id", teklifId), ("@s", servisId)) as string
                         ?? throw new InvalidOperationException("Bu seçenek artık onaylanamaz.");
@@ -111,19 +145,29 @@ namespace TeknikServis.Siniflar
 
             Komut(b, t, "UPDATE Teklifler SET Durum = CASE WHEN TeklifID = @id THEN 'Onaylandı' ELSE 'Reddedildi' END " +
                         "WHERE ServisID = @s AND Durum = 'Bekliyor'", ("@id", teklifId), ("@s", servisId));
-            Komut(b, t, "UPDATE ServisKayitlari SET Ucret = @u WHERE ServisID = @s",
-                  ("@u", Convert.ToDouble(parca[1], CultureInfo.InvariantCulture)), ("@s", servisId));
-            DurumDegistir(b, t, servisId, Durumlar.TeklifBekliyor, Durumlar.Tamirde,
-                          $"Müşteri {parca[0]} seçeneğini onayladı (müşteri işlemi)");
+            Komut(b, t, "UPDATE ServisKayitlari SET Ucret = (SELECT COALESCE(SUM(t.Tutar), 0) FROM Teklifler t WHERE t.ServisID = @s " +
+                        "AND t.Durum = 'Onaylandı' AND (t.EkNo > 0 OR GarantiKapsaminda = 0)) WHERE ServisID = @s", ("@s", servisId));
+            DurumDegistir(b, t, servisId, Durumlar.TeklifBekliyor, TamirDurumu(b, t, servisId),
+                          YanitMetni(ekNo > 0 ? "ek teklifi onayladı" : $"{parca[0]} seçeneğini onayladı", kanal));
+            if (kanal == OnayKanali.Telefon)
+                Bildirim(b, t, servisId, $"{FisNo(b, t, servisId)} numaralı kaydınızda telefonda verdiğiniz onay kaydedildi: {parca[0]} · " +
+                                         $"{Yardimci.Para(Convert.ToDecimal(parca[1], CultureInfo.InvariantCulture))}.");
         });
 
         /// <summary>
         /// Teklif bekliyor → Teslime hazır; tüm teklifler Reddedildi, IadeMi = 1.
-        /// Ücret inceleme ücreti olur (garanti kapsamında 0 ₺); müşteriye bildirim.
+        /// Ücret inceleme ücreti olur (garanti kapsamında 0 ₺); müşteriye bildirim. Ek teklifin reddi iade değildir.
         /// </summary>
-        public static void Reddet(int servisId) => Islem((b, t) =>
+        public static void Reddet(int servisId, OnayKanali kanal = OnayKanali.Musteri, string gorusmeNotu = null) => Islem((b, t) =>
         {
-            bool garanti = Convert.ToInt64(Tek(b, t, "SELECT GarantiKapsaminda FROM ServisKayitlari WHERE ServisID = @s", ("@s", servisId)) ?? 0L) == 1;
+            KanalKontrol(b, t, servisId, kanal, gorusmeNotu);
+            if (BekleyenEkNo(b, t, servisId) > 0)
+            {
+                EkTeklifReddi(b, t, servisId, kanal);
+                return;
+            }
+
+            bool garanti = Convert.ToInt64(Tek(b, t, "SELECT GarantiKapsaminda = 1 OR GarantiDurumu IS NOT NULL FROM ServisKayitlari WHERE ServisID = @s", ("@s", servisId)) ?? 0L) == 1;
             decimal inceleme = 0;
             if (!garanti)
                 decimal.TryParse(Tek(b, t, "SELECT Deger FROM Ayarlar WHERE Anahtar = 'IncelemeUcreti'") as string,
@@ -132,54 +176,65 @@ namespace TeknikServis.Siniflar
             Komut(b, t, "UPDATE Teklifler SET Durum = 'Reddedildi' WHERE ServisID = @s AND Durum = 'Bekliyor'", ("@s", servisId));
             Komut(b, t, "UPDATE ServisKayitlari SET IadeMi = 1, Ucret = @u WHERE ServisID = @s", ("@u", inceleme), ("@s", servisId));
             DurumDegistir(b, t, servisId, Durumlar.TeklifBekliyor, Durumlar.TeslimeHazir,
-                          "Müşteri teklifi reddetti (müşteri işlemi)");
-            Bildirim(b, t, servisId,
+                          YanitMetni("teklifi reddetti", kanal));
+            Bildirim(b, t, servisId, (kanal == OnayKanali.Telefon ? "Teklifi telefonda reddettiğiniz kaydedildi. " : "") +
                      $"{FisNo(b, t, servisId)} numaralı cihazınız onarılmadan teslime hazır." +
                      (inceleme > 0 ? $" İnceleme ücreti: {Yardimci.Para(inceleme)}." : ""));
         });
 
         // ================= Depo =================
 
-        /// <summary>Bekleyen talebi stoktan karşılar (durum değişmez). Stok yetmezse hata.</summary>
+        /// <summary>Tamirin sürdüğü durumlar (ek teklif yanıtı beklerken de); parça yalnız bunlarda verilir ve sipariş edilir.</summary>
+        public static readonly string[] TamirSuren = { Durumlar.Tamirde, Durumlar.ParcaBekliyor, Durumlar.TeklifBekliyor };
+
+        /// <summary>Tamiri süren kaydın bekleyen talebini stoktan karşılar (durum değişmez). Stok yetmezse hata.</summary>
         public static void ParcayiVer(int talepId) => Islem((b, t) =>
         {
-            var (parcaId, adet, _) = Talep(b, t, talepId, "Bekliyor");
+            RolKontrol(Rol.Depo);
+            var (parcaId, adet, servisId) = Talep(b, t, talepId, "Bekliyor");
+            DurumKontrol(b, t, servisId, TamirSuren);
             long stok = Convert.ToInt64(Tek(b, t, "SELECT StokMiktari FROM Parcalar WHERE ParcaID = @p", ("@p", parcaId)));
             if (stok < adet)
                 throw new InvalidOperationException($"Stok yetersiz: {stok} adet var, {adet} adet isteniyor. Parçayı sipariş edin.");
 
             Komut(b, t, "UPDATE Parcalar SET StokMiktari = StokMiktari - @a WHERE ParcaID = @p", ("@a", adet), ("@p", parcaId));
-            Komut(b, t, "UPDATE ParcaTalepleri SET Durum = 'Verildi', SonucTarihi = @t WHERE TalepID = @id",
-                  ("@t", Simdi()), ("@id", talepId));
+            VerildiYaz(b, t, talepId, parcaId);
         });
+
+        public const string SiparisHareketi = "Parça stokta yok, tedarikçiden sipariş edildi";
 
         /// <summary>Talep Sipariş edildi (tedarikçi yazılır); servis Tamirde ise → Parça bekliyor.</summary>
         public static void SiparisEt(int talepId, string tedarikci) => Islem((b, t) =>
         {
-            if (string.IsNullOrWhiteSpace(tedarikci))
-                throw new InvalidOperationException("Tedarikçi adı boş olamaz.");
+            RolKontrol(Rol.Depo);
+            tedarikci = GirdiDenetimi.Zorunlu("Tedarikçi adı", tedarikci, GirdiDenetimi.AdSiniri, "Tedarikçi adı boş olamaz.");
             var (_, _, servisId) = Talep(b, t, talepId, "Bekliyor");
+            string durum = DurumKontrol(b, t, servisId, TamirSuren);
             Komut(b, t, "UPDATE ParcaTalepleri SET Durum = 'Sipariş edildi', Tedarikci = @td WHERE TalepID = @id",
                   ("@td", tedarikci), ("@id", talepId));
 
-            string durum = Tek(b, t, "SELECT Durum FROM ServisKayitlari WHERE ServisID = @s", ("@s", servisId)) as string;
             if (durum == Durumlar.Tamirde)
                 DurumDegistir(b, t, servisId, Durumlar.Tamirde, Durumlar.ParcaBekliyor,
-                              $"Parça stokta yok, tedarikçiden sipariş edildi ({tedarikci})");
+                              SiparisHareketi);
         });
 
         /// <summary>
         /// Sipariş edilen parça geldi: stoğa girer, talep Verildi olur ve stoktan hemen düşer.
-        /// Bekleyen başka sipariş kalmadıysa Parça bekliyor → Tamirde.
+        /// Bekleyen başka sipariş kalmadıysa Parça bekliyor → Tamirde. Kaydın tamiri sürmüyorsa (iade, tamir bitti, teslim) parça stokta kalır.
         /// </summary>
         public static void Geldi(int talepId) => Islem((b, t) =>
         {
+            RolKontrol(Rol.Depo);
             var (parcaId, adet, servisId) = Talep(b, t, talepId, "Sipariş edildi");
+            if (SiparisStogaGider(b, t, servisId))
+            {
+                SiparisiStogaAl(b, t, talepId, parcaId, adet, servisId);
+                return;
+            }
             // Stoğa giriş ve teknisyene çıkış (net stok değişmez ama iki hareket de yapılır)
             Komut(b, t, "UPDATE Parcalar SET StokMiktari = StokMiktari + @a WHERE ParcaID = @p", ("@a", adet), ("@p", parcaId));
             Komut(b, t, "UPDATE Parcalar SET StokMiktari = StokMiktari - @a WHERE ParcaID = @p", ("@a", adet), ("@p", parcaId));
-            Komut(b, t, "UPDATE ParcaTalepleri SET Durum = 'Verildi', SonucTarihi = @t WHERE TalepID = @id",
-                  ("@t", Simdi()), ("@id", talepId));
+            VerildiYaz(b, t, talepId, parcaId);
 
             string durum = Tek(b, t, "SELECT Durum FROM ServisKayitlari WHERE ServisID = @s", ("@s", servisId)) as string;
             long kalan = Convert.ToInt64(Tek(b, t, "SELECT COUNT(*) FROM ParcaTalepleri WHERE ServisID = @s AND Durum = 'Sipariş edildi'",
@@ -188,15 +243,16 @@ namespace TeknikServis.Siniflar
                 DurumDegistir(b, t, servisId, Durumlar.ParcaBekliyor, Durumlar.Tamirde, "Sipariş edilen parça geldi");
         });
 
+        // Parçanın o anki birim fiyatları talebe yazılır; rapor bu fiyatları kullanır
+        private static void VerildiYaz(SqliteConnection b, SqliteTransaction t, int talepId, long parcaId) =>
+            Komut(b, t, "UPDATE ParcaTalepleri SET Durum = 'Verildi', SonucTarihi = @t, " +
+                        "BirimAlis = (SELECT AlisFiyati FROM Parcalar WHERE ParcaID = @p), " +
+                        "BirimSatis = (SELECT SatisFiyati FROM Parcalar WHERE ParcaID = @p) WHERE TalepID = @id",
+                  ("@t", Simdi()), ("@p", parcaId), ("@id", talepId));
+
         // ================= Ortak yardımcılar =================
 
-        private static void Islem(Action<SqliteConnection, SqliteTransaction> is_)
-        {
-            using var b = Veritabani.Baglanti();
-            using var t = b.BeginTransaction();
-            is_(b, t);
-            t.Commit();
-        }
+        private static void Islem(Action<SqliteConnection, SqliteTransaction> is_) => Yazma.Islem(is_);
 
         private static SqliteCommand Hazirla(SqliteConnection b, SqliteTransaction t, string sql, (string ad, object deger)[] p)
         {
@@ -221,7 +277,7 @@ namespace TeknikServis.Siniflar
             return sonuc == DBNull.Value ? null : sonuc;
         }
 
-        private static string Simdi() => DateTime.Now.ToString(Veritabani.TarihBicimi);
+        private static string Simdi() => Yardimci.VeritabaniTarihi(DateTime.Now);
 
         private static string FisNo(SqliteConnection b, SqliteTransaction t, int servisId) =>
             Tek(b, t, "SELECT FisNo FROM ServisKayitlari WHERE ServisID = @s", ("@s", servisId)) as string
@@ -274,15 +330,12 @@ namespace TeknikServis.Siniflar
             return (o.GetInt64(0), o.GetInt64(1), (int)o.GetInt64(2));
         }
 
-        /// <summary>Fotoğrafı Fotograflar/ klasörüne "FISNO_n.uzanti" adıyla kopyalar, dosya adını döndürür.</summary>
+        /// <summary>Fotoğrafı Fotograflar/ klasörüne "FISNO_n_rastgele.uzanti" adıyla kopyalar, dosya adını döndürür.</summary>
         private static string FotoKopyala(string kaynak, string fisNo, int sira)
         {
-            Directory.CreateDirectory(Veritabani.FotoKlasoru);
             string uzanti = Path.GetExtension(kaynak).ToLowerInvariant();
-            string dosya = $"{fisNo}_{sira}{uzanti}";
-            if (File.Exists(Path.Combine(Veritabani.FotoKlasoru, dosya)))
-                dosya = $"{fisNo}_{sira}_{DateTime.Now:HHmmss}{uzanti}";
-            File.Copy(kaynak, Path.Combine(Veritabani.FotoKlasoru, dosya));
+            string dosya = $"{fisNo}_{sira}_{Guid.NewGuid().ToString("N")[..6]}{uzanti}";
+            FotoKabul.Kopyala(kaynak, Path.Combine(Veritabani.FotoKlasoru, dosya));
             return dosya;
         }
     }

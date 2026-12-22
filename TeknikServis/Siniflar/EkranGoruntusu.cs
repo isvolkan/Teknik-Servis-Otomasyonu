@@ -39,7 +39,7 @@ namespace TeknikServis.Siniflar
                 Kaydet(giris, Yol("01-giris"));
             }
 
-            Pencere("ayse", false, pencere =>
+            Pencere("serkan", false, pencere =>
             {
                 Menu(pencere, "Servis listesi");
                 Kaydet(pencere, Yol("02-ana-pencere"));
@@ -55,12 +55,48 @@ namespace TeknikServis.Siniflar
 
                 Menu(pencere, "Profilim");
                 Kaydet(pencere, Yol("10-profilim"));
+
+                // Teslim ve ödeme: teslime hazır bir kayıt seçili açılır (yoksa boş ekran)
+                var hazir = Veritabani.Tablo("SELECT ServisID FROM ServisKayitlari WHERE Durum = @d LIMIT 1",
+                                             ("@d", Durumlar.TeslimeHazir));
+                if (hazir.Rows.Count > 0)
+                {
+                    int id = Convert.ToInt32(hazir.Rows[0][0]);
+                    Gezinti.EkranAc(() => new Ekranlar.TeslimOdeme(id), "Teslim ve ödeme");
+                }
+                else Menu(pencere, "Teslim ve ödeme");
+                Kaydet(pencere, Yol("13-teslim-odeme"));
+
+                Menu(pencere, "Müşteriler");
+                Kaydet(pencere, Yol("14-musteriler"));
+            });
+
+            Pencere("ilke", false, pencere =>
+            {
+                Menu(pencere, "Parça talepleri");
+                Kaydet(pencere, Yol("15-parca-talepleri"));
+                Menu(pencere, "Siparişler");
+                Kaydet(pencere, Yol("16-siparisler"));
+            });
+
+            Pencere("umutcan", false, pencere =>
+            {
+                Menu(pencere, "Tüm kayıtlar");
+                Kaydet(pencere, Yol("17-tum-kayitlar"));
+                Menu(pencere, "Personel");
+                Kaydet(pencere, Yol("18-personel"));
+                Menu(pencere, "Model kataloğu");
+                Kaydet(pencere, Yol("19-model-katalogu"));
+                Menu(pencere, "Ayarlar");
+                Kaydet(pencere, Yol("20-ayarlar"));
+                Menu(pencere, "Raporlar");
+                Kaydet(pencere, Yol("21-raporlar"));
             });
 
             // Teknisyen görseli: tamirdeki bir kayıt (yoksa teklif bekleyen)
             var (teknisyen, isId) = KayitBul(
                 "SELECT k.KullaniciAdi, s.ServisID FROM ServisKayitlari s JOIN Kullanicilar k ON k.KullaniciID = s.TeknisyenID " +
-                "WHERE s.Durum IN (@a, @b) ORDER BY s.Durum = @a DESC, k.KullaniciAdi = 'ali' DESC LIMIT 1",
+                "WHERE s.Durum IN (@a, @b) ORDER BY s.Durum = @a DESC, k.KullaniciAdi = 'berk' DESC LIMIT 1",
                 ("@a", Durumlar.Tamirde), ("@b", Durumlar.TeklifBekliyor));
             Pencere(teknisyen, false, pencere =>
             {
@@ -72,9 +108,9 @@ namespace TeknikServis.Siniflar
                 Gezinti.ServisDetayiAc(isId);
                 Kaydet(pencere, Yol("11-servis-detayi-koyu"));
             });
-            Pencere("ali", false, pencere => Kaydet(pencere, Yol("06-islerim")));
-            Pencere("deniz", false, pencere => Kaydet(pencere, Yol("07-stok")));
-            Pencere("admin", false, pencere => Kaydet(pencere, Yol("08-gosterge-paneli")));
+            Pencere("berk", false, pencere => Kaydet(pencere, Yol("06-islerim")));
+            Pencere("ilke", false, pencere => Kaydet(pencere, Yol("07-stok")));
+            Pencere("umutcan", false, pencere => Kaydet(pencere, Yol("08-gosterge-paneli")));
 
             Pencere("mehmet", false, pencere =>
             {
@@ -85,6 +121,9 @@ namespace TeknikServis.Siniflar
                     ("@m", Oturum.Id), ("@d", Durumlar.TeklifBekliyor));
                 Gezinti.ServisDetayiAc(teklifId);
                 Kaydet(pencere, Yol("12-servis-detayi-musteri"));
+
+                Menu(pencere, "Bildirimler");
+                Kaydet(pencere, Yol("22-bildirimler"));
             });
         }
 

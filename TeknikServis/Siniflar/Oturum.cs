@@ -1,7 +1,9 @@
+using Microsoft.Data.Sqlite;
+
 namespace TeknikServis.Siniflar
 {
-    /// <summary>Programa giren kişinin rolü.</summary>
-    public enum Rol { Kabul, Teknisyen, Depo, Mudur, Musteri }
+    /// <summary>Programa giren kişinin rolü. Yok: oturum açık değil. Sıra değişmez, personel formu ilk dördünü sırayla kullanır.</summary>
+    public enum Rol { Kabul, Teknisyen, Depo, Mudur, Musteri, Yok }
 
     /// <summary>
     /// O an programı kullanan kişi. Personel girişinde Kullanicilar, üye girişinde Musteriler tablosundan dolar.
@@ -11,14 +13,14 @@ namespace TeknikServis.Siniflar
     {
         public static int Id { get; private set; }
         public static string Ad { get; private set; } = "";
-        public static Rol Rol { get; private set; }
+        public static Rol Rol { get; private set; } = Rol.Yok;
         public static bool KoyuTema { get; set; }
 
         /// <summary>Hızlı sorgu modundaysa görülebilecek tek servis kaydı; değilse null.</summary>
         public static int? HizliSorguServisID { get; private set; }
 
         public static bool HizliSorguMu => HizliSorguServisID.HasValue;
-        public static bool PersonelMi => Rol != Rol.Musteri;
+        public static bool PersonelMi => Rol is not (Rol.Musteri or Rol.Yok);
 
         public static void PersonelGirisi(int kullaniciId, string ad, Rol rol, bool koyuTema)
         {
@@ -40,7 +42,21 @@ namespace TeknikServis.Siniflar
 
         public static void Kapat()
         {
-            Id = 0; Ad = ""; KoyuTema = false; HizliSorguServisID = null;
+            Id = 0; Ad = ""; Rol = Rol.Yok; KoyuTema = false; HizliSorguServisID = null;
+        }
+
+        /// <summary>
+        /// Personel oturumunu veritabanından doğrular: hesap hâlâ aktif ve rolü aynı olmalı.
+        /// Müşteri ve hızlı sorgu oturumunun hesabı kapatılamaz, onlar denetlenmez. Oturum yoksa hata verir.
+        /// </summary>
+        internal static void Dogrula(SqliteConnection b, SqliteTransaction t = null)
+        {
+            if (Rol == Rol.Musteri && (Id > 0 || HizliSorguMu)) return;
+            if (!PersonelMi) throw new InvalidOperationException("Oturum açık değil; yeniden giriş yapın.");
+            using var k = Veritabani.KomutHazirla(b, "SELECT 1 FROM Kullanicilar WHERE KullaniciID = @id AND Rol = @r AND AktifMi = 1",
+                                                  new (string, object)[] { ("@id", Id), ("@r", Rol.ToString()) }, t);
+            if (k.ExecuteScalar() == null)
+                throw new InvalidOperationException("Hesabınız kapatıldı ya da yetkiniz değişti; yeniden giriş yapın.");
         }
 
         /// <summary>Rolün ekranda görünen adı.</summary>
@@ -50,7 +66,8 @@ namespace TeknikServis.Siniflar
             Rol.Teknisyen => "Tamir teknisyeni",
             Rol.Depo => "Depo sorumlusu",
             Rol.Mudur => "Müdür",
-            _ => "Müşteri"
+            Rol.Musteri => "Müşteri",
+            _ => ""
         };
     }
 }

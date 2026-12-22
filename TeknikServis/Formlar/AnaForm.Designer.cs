@@ -120,6 +120,7 @@ namespace TeknikServis.Formlar
             //
             // lblAd
             //
+            lblAd.AutoEllipsis = true;
             lblAd.Font = new Font("Segoe UI Semibold", 11F, FontStyle.Bold);
             lblAd.Location = new Point(0, 100);
             lblAd.Name = "lblAd";

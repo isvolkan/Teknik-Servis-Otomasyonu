@@ -23,6 +23,7 @@ namespace TeknikServis.Ekranlar
             lblTurBaslik = new Label();
             pnlTurIslem = new Panel();
             txtTur = new TextBox();
+            cmbTasima = new ComboBox();
             btnTurEkle = new Button();
             btnTurAdlandir = new Button();
             pnlSag = new Panel();
@@ -65,7 +66,7 @@ namespace TeknikServis.Ekranlar
             lstTurler.ItemHeight = 34;
             lstTurler.Location = new Point(16, 42);
             lstTurler.Name = "lstTurler";
-            lstTurler.Size = new Size(236, 544);
+            lstTurler.Size = new Size(236, 512);
             lstTurler.TabIndex = 0;
             lstTurler.DrawItem += lstTurler_DrawItem;
             lstTurler.SelectedIndexChanged += lstTurler_SelectedIndexChanged;
@@ -83,12 +84,13 @@ namespace TeknikServis.Ekranlar
             // pnlTurIslem
             // 
             pnlTurIslem.Controls.Add(txtTur);
+            pnlTurIslem.Controls.Add(cmbTasima);
             pnlTurIslem.Controls.Add(btnTurEkle);
             pnlTurIslem.Controls.Add(btnTurAdlandir);
             pnlTurIslem.Dock = DockStyle.Bottom;
-            pnlTurIslem.Location = new Point(16, 586);
+            pnlTurIslem.Location = new Point(16, 554);
             pnlTurIslem.Name = "pnlTurIslem";
-            pnlTurIslem.Size = new Size(236, 82);
+            pnlTurIslem.Size = new Size(236, 114);
             pnlTurIslem.TabIndex = 1;
             // 
             // txtTur
@@ -100,23 +102,32 @@ namespace TeknikServis.Ekranlar
             txtTur.Size = new Size(236, 25);
             txtTur.TabIndex = 0;
             // 
+            // cmbTasima
+            // 
+            cmbTasima.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbTasima.FormattingEnabled = true;
+            cmbTasima.Location = new Point(0, 44);
+            cmbTasima.Name = "cmbTasima";
+            cmbTasima.Size = new Size(236, 25);
+            cmbTasima.TabIndex = 1;
+            // 
             // btnTurEkle
             // 
-            btnTurEkle.Location = new Point(0, 46);
+            btnTurEkle.Location = new Point(0, 78);
             btnTurEkle.Name = "btnTurEkle";
             btnTurEkle.Size = new Size(96, 32);
-            btnTurEkle.TabIndex = 1;
+            btnTurEkle.TabIndex = 2;
             btnTurEkle.Tag = "vurgu";
             btnTurEkle.Text = "+ Ekle";
             btnTurEkle.Click += btnTurEkle_Click;
             // 
             // btnTurAdlandir
             // 
-            btnTurAdlandir.Location = new Point(102, 46);
+            btnTurAdlandir.Location = new Point(102, 78);
             btnTurAdlandir.Name = "btnTurAdlandir";
             btnTurAdlandir.Size = new Size(134, 32);
-            btnTurAdlandir.TabIndex = 2;
-            btnTurAdlandir.Text = "Yeniden adlandır";
+            btnTurAdlandir.TabIndex = 3;
+            btnTurAdlandir.Text = "Güncelle";
             btnTurAdlandir.Click += btnTurAdlandir_Click;
             // 
             // pnlSag
@@ -261,6 +272,7 @@ namespace TeknikServis.Ekranlar
         private Label lblTurBaslik;
         private Panel pnlTurIslem;
         private TextBox txtTur;
+        private ComboBox cmbTasima;
         private Button btnTurEkle;
         private Button btnTurAdlandir;
         private Panel pnlSag;

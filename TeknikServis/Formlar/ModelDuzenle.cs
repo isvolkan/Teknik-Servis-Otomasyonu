@@ -7,6 +7,7 @@ namespace TeknikServis.Formlar
     public partial class ModelDuzenle : Form
     {
         private readonly int? duzenlenenId;
+        private (int tur, string marka, string model) eski; // yeni kayıtta boş
         private readonly int varsayilanTurId;
         private string eskiFoto;     // kayıtlı dosya adı
         private string yeniFotoYolu; // seçilen, henüz kopyalanmamış dosya
@@ -16,6 +17,8 @@ namespace TeknikServis.Formlar
         private Label lblDuzey;
         private string secili;       // kaydedilecek FotoDosya (kullanıcı dosyası seçilmediyse)
         private bool yukleniyor = true;
+        private DataRow acilis;      // düzenlenen kaydın pencere açılırken okunan satırı
+        private Alan[] ilkAlanlar;
 
         /// <summary>Kaydedilen modelin ve türünün kimliği.</summary>
         public int ModelId { get; private set; }
@@ -78,10 +81,11 @@ namespace TeknikServis.Formlar
                     DialogResult = DialogResult.Cancel;
                     return;
                 }
-                var r = t.Rows[0];
+                var r = acilis = t.Rows[0];
                 cmbTur.SelectedValue = r["TurID"];
                 cmbMarka.Text = (string)r["Marka"];
                 txtModel.Text = (string)r["ModelAdi"];
+                eski = (Convert.ToInt32(r["TurID"]), (string)r["Marka"], (string)r["ModelAdi"]);
                 eskiFoto = r["FotoDosya"] as string;
                 onizleme = MudurFoto.Yukle(eskiFoto);
                 secili = eskiFoto;
@@ -94,9 +98,16 @@ namespace TeknikServis.Formlar
             }
 
             onerici.Baslat(eskiFoto); // mevcut kayıtta kullanıcı fotoğrafı varsa öneri hiç başlamaz
+            ilkAlanlar = Alanlar(secili);
             Tema.Uygula(this);
             yukleniyor = false;
         }
+
+        private Alan[] Alanlar(string foto) => new Alan[]
+        {
+            new("TurID", "Cihaz türü", cmbTur.SelectedValue, true), new("Marka", "Marka", GirdiDenetimi.Temizle(cmbMarka.Text)),
+            new("ModelAdi", "Model adı", GirdiDenetimi.Temizle(txtModel.Text)), new("FotoDosya", "Fotoğraf", foto, true)
+        };
 
         private void pnlFoto_Paint(object sender, PaintEventArgs e) =>
             MudurFoto.Ciz(e.Graphics, onizleme, pnlFoto.ClientRectangle);
@@ -116,8 +127,8 @@ namespace TeknikServis.Formlar
 
         private void btnKaydet_Click(object sender, EventArgs e)
         {
-            string marka = cmbMarka.Text.Trim();
-            string model = txtModel.Text.Trim();
+            string marka = GirdiDenetimi.Temizle(cmbMarka.Text);
+            string model = GirdiDenetimi.Temizle(txtModel.Text);
             if (cmbTur.SelectedValue == null || marka.Length == 0 || model.Length == 0)
             {
                 Uyar("Tür, marka ve model adı boş olamaz.");
@@ -125,11 +136,19 @@ namespace TeknikServis.Formlar
             }
             int turId = Convert.ToInt32(cmbTur.SelectedValue);
 
-            long ayni = Convert.ToInt64(Veritabani.Deger(
-                "SELECT COUNT(*) FROM Modeller WHERE TurID = @t AND Marka = @m COLLATE NOCASE " +
-                "AND ModelAdi = @a COLLATE NOCASE AND ModelID <> @id",
-                ("@t", turId), ("@m", marka), ("@a", model), ("@id", duzenlenenId ?? 0)));
-            if (ayni > 0) { Uyar("Bu model katalogda zaten var."); return; }
+            if ((GirdiDenetimi.UzunlukHatasi("Marka", marka, GirdiDenetimi.AdSiniri, eski.marka)
+                 ?? GirdiDenetimi.UzunlukHatasi("Model adı", model, GirdiDenetimi.AdSiniri, eski.model)) is { } uzunluk)
+            {
+                Uyar(uzunluk);
+                return;
+            }
+
+            // Eskiden açılmış ikiz model, adı değişmediyse kaydedilebilir
+            if ((turId, marka, model) != eski && GirdiDenetimi.ModelVar(turId, marka, model, duzenlenenId ?? 0))
+            {
+                Uyar("Bu model katalogda zaten var.");
+                return;
+            }
 
             if (gecikme.Enabled) { gecikme.Stop(); KatalogOner(); } // bekleyen öneri: kayda o anki girdinin görseli yazılsın
             string foto = secili;
@@ -137,9 +156,9 @@ namespace TeknikServis.Formlar
             if (yeniFotoYolu != null)
             {
                 try { foto = kopya = MudurFoto.Kopyala(yeniFotoYolu, "model"); }
-                catch (Exception h) when (h is IOException or UnauthorizedAccessException)
+                catch (InvalidOperationException h)
                 {
-                    Uyar("Fotoğraf kopyalanamadı: " + h.Message);
+                    Uyar(h.Message);
                     return;
                 }
             }
@@ -148,23 +167,23 @@ namespace TeknikServis.Formlar
             {
                 if (duzenlenenId == null)
                 {
-                    ModelId = (int)Veritabani.Ekle(
+                    ModelId = (int)Yazma.Ekle(
                         "INSERT INTO Modeller (TurID, Marka, ModelAdi, FotoDosya) VALUES (@t, @m, @a, @f)",
                         ("@t", turId), ("@m", marka), ("@a", model), ("@f", foto));
                 }
                 else
                 {
                     ModelId = duzenlenenId.Value;
-                    Veritabani.Calistir(
-                        "UPDATE Modeller SET TurID = @t, Marka = @m, ModelAdi = @a, FotoDosya = @f WHERE ModelID = @id",
-                        ("@t", turId), ("@m", marka), ("@a", model), ("@f", foto), ("@id", ModelId));
+                    Yazma.Guncelle("Modeller", "ModelID", ModelId, Yazma.Degisen(ilkAlanlar, Alanlar(foto), acilis));
                 }
             }
-            catch
+            catch (Exception h)
             {
                 if (kopya != null)
-                    try { File.Delete(Path.Combine(Veritabani.FotoKlasoru, kopya)); } catch { /* önemsiz */ }
-                throw;
+                    try { DosyaIslemleri.Sil(Path.Combine(Veritabani.FotoKlasoru, kopya)); } catch { /* önemsiz */ }
+                if (h is not InvalidOperationException) throw;
+                Uyar(HataBildirimi.Cevir(h));
+                return;
             }
 
             TurId = turId;

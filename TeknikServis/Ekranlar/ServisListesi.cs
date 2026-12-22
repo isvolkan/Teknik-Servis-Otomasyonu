@@ -8,8 +8,8 @@ namespace TeknikServis.Ekranlar
     /// <summary>Servis listesi (Kabul). Müdürün "Tüm kayıtlar" ekranı da bunu kullanır.</summary>
     public partial class ServisListesi : UserControl
     {
-        private static readonly CompareInfo Turkce = CultureInfo.GetCultureInfo("tr-TR").CompareInfo;
         private DataTable kayitlar;
+        private Dictionary<int, string> beklemeler;
 
         /// <summary>Geliş tarihi aralığı süzgeci gösterilsin mi (müdür ekranı).</summary>
         [DefaultValue(false)]
@@ -24,6 +24,8 @@ namespace TeknikServis.Ekranlar
         {
             if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
             Yardimci.TabloBicimle(dgvKayitlar);
+            dgvKayitlar.SizeChanged += (_, _) => TabloyuYerlestir();
+            dgvKayitlar.CellFormatting += dgvKayitlar_CellFormatting;
 
             if (TarihFiltresi)
             {
@@ -37,15 +39,32 @@ namespace TeknikServis.Ekranlar
             kayitlar = Veritabani.Tablo(
                 "SELECT s.ServisID + 0 AS ServisID, s.FisNo || '' AS FisNo, m.AdSoyad || '' AS AdSoyad, m.Telefon || '' AS Telefon, " +
                 "mo.Marka || ' ' || mo.ModelAdi AS Cihaz, c.SeriNo || '' AS SeriNo, s.GelisTarihi || '' AS GelisTarihi, " +
-                "COALESCE(k.AdSoyad, '-') AS Teknisyen, s.Durum || '' AS Durum, s.Ucret " +
+                "COALESCE(k.AdSoyad, '-') AS Teknisyen, s.Durum || '' AS Durum, s.IadeMi + 0 AS IadeMi, s.Ucret " +
                 "FROM ServisKayitlari s JOIN Cihazlar c ON c.CihazID = s.CihazID JOIN Musteriler m ON m.MusteriID = c.MusteriID " +
                 "JOIN Modeller mo ON mo.ModelID = c.ModelID LEFT JOIN Kullanicilar k ON k.KullaniciID = s.TeknisyenID " +
                 "ORDER BY s.GelisTarihi DESC");
 
+            beklemeler = ServisIslemleri.BeklemeEtiketleri();
             KartlariDoldur();
             cmbDurum.Items.Add("Tümü");
             cmbDurum.Items.AddRange(Durumlar.Hepsi);
             cmbDurum.SelectedIndex = 0; // tabloyu da doldurur
+        }
+
+        // Dar pencerede sekiz sütun sığmıyor: geliş tarihi fiş numarasının altına iner, müşteri ve cihaz adı okunur kalır
+        private void TabloyuYerlestir()
+        {
+            bool dar = dgvKayitlar.Width < LogicalToDeviceUnits(780);
+            colGelis.Visible = !dar;
+            colFis.DefaultCellStyle.WrapMode = dar ? DataGridViewTriState.True : DataGridViewTriState.NotSet;
+            Yardimci.SutunlariYerlestir(dgvKayitlar, "colDurum");
+        }
+
+        private void dgvKayitlar_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (colGelis.Visible || e.RowIndex < 0 || e.ColumnIndex != colFis.Index) return;
+            e.Value = $"{e.Value}\n{dgvKayitlar.Rows[e.RowIndex].Cells[colGelis.Index].Value}";
+            e.FormattingApplied = true;
         }
 
         private void KartlariDoldur()
@@ -70,6 +89,7 @@ namespace TeknikServis.Ekranlar
             bool rakamMi = rakam.Length >= 3 && rakam.All(char.IsDigit);
             string durum = cmbDurum.SelectedIndex > 0 ? (string)cmbDurum.SelectedItem : null;
 
+            var notlar = ServisIslemleri.NotEtiketleri();
             dgvKayitlar.Rows.Clear();
             foreach (DataRow r in kayitlar.Rows)
             {
@@ -77,16 +97,21 @@ namespace TeknikServis.Ekranlar
                 if (durum != null && (string)r["Durum"] != durum) continue;
                 if (TarihFiltresi && chkTarih.Checked && (gelis.Date < dtpBas.Value.Date || gelis.Date > dtpBit.Value.Date)) continue;
                 if (ara.Length > 0 &&
-                    !new[] { "FisNo", "AdSoyad", "SeriNo", "Telefon" }.Any(s =>
-                        Turkce.IndexOf((string)r[s], ara, CompareOptions.IgnoreCase) >= 0) &&
+                    !TrArama.Uyar(r, ara, "FisNo", "AdSoyad", "SeriNo", "Telefon") &&
                     !(rakamMi && ((string)r["Telefon"]).Replace(" ", "").Contains(rakam)))
                     continue;
 
-                int i = dgvKayitlar.Rows.Add(r["FisNo"], r["AdSoyad"], r["Cihaz"], Yardimci.Tarih(gelis), r["Teknisyen"], r["Durum"],
-                    r["Ucret"] == DBNull.Value ? "-" : Yardimci.Para(Convert.ToDecimal(r["Ucret"])));
-                dgvKayitlar.Rows[i].Tag = Convert.ToInt32(r["ServisID"]);
+                int id = Convert.ToInt32(r["ServisID"]);
+                int i = dgvKayitlar.Rows.Add(r["FisNo"], r["AdSoyad"] + "\n" + r["Cihaz"], Yardimci.Tarih(gelis), r["Teknisyen"],
+                    Durumlar.Metin((string)r["Durum"], Convert.ToInt64(r["IadeMi"]) == 1),
+                    r["Ucret"] == DBNull.Value ? "-" : Yardimci.Para(Convert.ToDecimal(r["Ucret"])),
+                    beklemeler.GetValueOrDefault(id, ""), notlar.GetValueOrDefault(id, ""));
+                dgvKayitlar.Rows[i].Tag = id;
             }
-            lblSonuc.Text = $"{dgvKayitlar.Rows.Count} kayıt · ayrıntı için satıra çift tıklayın";
+            TabloyuYerlestir();
+            string aralikHatasi = TarihFiltresi && chkTarih.Checked ? TarihAraligi.SiraHatasi(dtpBas.Value, dtpBit.Value) : null;
+            lblSonuc.ForeColor = aralikHatasi == null ? Tema.Soluk : Tema.Hata;
+            lblSonuc.Text = aralikHatasi ?? $"{dgvKayitlar.Rows.Count} kayıt · ayrıntı için satıra çift tıklayın";
         }
 
         private void Filtre_Degisti(object sender, EventArgs e) => Listele();

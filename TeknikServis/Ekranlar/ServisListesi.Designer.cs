@@ -45,11 +45,12 @@
             dgvKayitlar = new DataGridView();
             colFis = new DataGridViewTextBoxColumn();
             colMusteri = new DataGridViewTextBoxColumn();
-            colCihaz = new DataGridViewTextBoxColumn();
             colGelis = new DataGridViewTextBoxColumn();
             colTeknisyen = new DataGridViewTextBoxColumn();
             colDurum = new DataGridViewTextBoxColumn();
             colUcret = new DataGridViewTextBoxColumn();
+            colBekleme = new DataGridViewTextBoxColumn();
+            colNot = new DataGridViewTextBoxColumn();
             lblSonuc = new Label();
             tblKartlar.SuspendLayout();
             pnlKartToplam.SuspendLayout();
@@ -232,7 +233,7 @@
             //
             // lblDurumSec
             //
-            lblDurumSec.Location = new Point(470, 97);
+            lblDurumSec.Location = new Point(410, 97);
             lblDurumSec.Name = "lblDurumSec";
             lblDurumSec.AutoSize = true;
             lblDurumSec.Tag = "soluk";
@@ -242,15 +243,15 @@
             //
             txtAra.Location = new Point(20, 122);
             txtAra.Name = "txtAra";
-            txtAra.Size = new Size(440, 25);
+            txtAra.Size = new Size(380, 25);
             txtAra.TabIndex = 0;
             txtAra.TextChanged += Filtre_Degisti;
             //
             // cmbDurum
             //
-            cmbDurum.Location = new Point(470, 121);
+            cmbDurum.Location = new Point(410, 121);
             cmbDurum.Name = "cmbDurum";
-            cmbDurum.Size = new Size(190, 25);
+            cmbDurum.Size = new Size(180, 25);
             cmbDurum.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbDurum.TabIndex = 1;
             cmbDurum.SelectedIndexChanged += Filtre_Degisti;
@@ -318,11 +319,12 @@
             dgvKayitlar.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
             dgvKayitlar.AllowUserToAddRows = false;
             dgvKayitlar.AllowUserToResizeRows = false;
-            dgvKayitlar.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            dgvKayitlar.ColumnHeadersHeight = 32;
+            dgvKayitlar.ColumnHeadersHeight = 38;
             dgvKayitlar.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            dgvKayitlar.Columns.AddRange(new DataGridViewColumn[] { colFis, colMusteri, colCihaz, colGelis, colTeknisyen, colDurum, colUcret });
+            dgvKayitlar.Columns.AddRange(new DataGridViewColumn[] { colFis, colMusteri, colGelis, colTeknisyen, colDurum, colUcret, colBekleme, colNot });
             dgvKayitlar.RowTemplate.Height = 30;
+            dgvKayitlar.RowTemplate.MinimumHeight = 30;
+            dgvKayitlar.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
             dgvKayitlar.ReadOnly = true;
             dgvKayitlar.RowHeadersVisible = false;
             dgvKayitlar.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
@@ -337,52 +339,64 @@
             //
             colFis.HeaderText = "Fiş no";
             colFis.Name = "colFis";
-            colFis.FillWeight = 95F;
+            colFis.FillWeight = 114F;
             colFis.ReadOnly = true;
             //
             // colMusteri
             //
-            colMusteri.HeaderText = "Müşteri";
+            colMusteri.HeaderText = "Müşteri / cihaz";
             colMusteri.Name = "colMusteri";
-            colMusteri.FillWeight = 105F;
+            colMusteri.FillWeight = 128F;
+            colMusteri.Tag = "serbest";
+            colMusteri.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             colMusteri.ReadOnly = true;
-            //
-            // colCihaz
-            //
-            colCihaz.HeaderText = "Cihaz";
-            colCihaz.Name = "colCihaz";
-            colCihaz.FillWeight = 165F;
-            colCihaz.ReadOnly = true;
             //
             // colGelis
             //
             colGelis.HeaderText = "Geliş";
             colGelis.Name = "colGelis";
-            colGelis.FillWeight = 75F;
+            colGelis.FillWeight = 83F;
             colGelis.ReadOnly = true;
             //
             // colTeknisyen
             //
             colTeknisyen.HeaderText = "Teknisyen";
             colTeknisyen.Name = "colTeknisyen";
-            colTeknisyen.FillWeight = 90F;
+            colTeknisyen.FillWeight = 80F;
+            colTeknisyen.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             colTeknisyen.ReadOnly = true;
             //
             // colDurum
             //
             colDurum.HeaderText = "Durum";
             colDurum.Name = "colDurum";
-            colDurum.FillWeight = 100F;
+            colDurum.FillWeight = 98F;
             colDurum.ReadOnly = true;
             colDurum.DataPropertyName = "Durum";
+            //
+            // colNot
+            //
+            colNot.HeaderText = "Not";
+            colNot.Name = "colNot";
+            colNot.FillWeight = 88F;
+            colNot.ReadOnly = true;
+            colNot.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            colDurum.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             //
             // colUcret
             //
             colUcret.HeaderText = "Ücret";
             colUcret.Name = "colUcret";
-            colUcret.FillWeight = 65F;
+            colUcret.FillWeight = 66F;
             colUcret.ReadOnly = true;
             colUcret.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            //
+            // colBekleme
+            //
+            colBekleme.HeaderText = "Bekliyor";
+            colBekleme.Name = "colBekleme";
+            colBekleme.FillWeight = 72F;
+            colBekleme.ReadOnly = true;
             //
             // lblSonuc
             //
@@ -459,11 +473,12 @@
         private DataGridView dgvKayitlar;
         private DataGridViewTextBoxColumn colFis;
         private DataGridViewTextBoxColumn colMusteri;
-        private DataGridViewTextBoxColumn colCihaz;
         private DataGridViewTextBoxColumn colGelis;
         private DataGridViewTextBoxColumn colTeknisyen;
         private DataGridViewTextBoxColumn colDurum;
         private DataGridViewTextBoxColumn colUcret;
+        private DataGridViewTextBoxColumn colBekleme;
+        private DataGridViewTextBoxColumn colNot;
         private Label lblSonuc;
     }
 }

@@ -48,7 +48,7 @@ namespace TeknikServis.Formlar.Giris
             lblFisNo.AutoSize = true;
             lblFisNo.Location = new Point(24, 100);
             lblFisNo.Name = "lblFisNo";
-            lblFisNo.Text = "Fiş no";
+            lblFisNo.Text = "Fiş no (örnek: SRV-2026-0001)";
             //
             // txtFisNo
             //

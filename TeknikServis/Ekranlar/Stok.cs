@@ -10,17 +10,34 @@ namespace TeknikServis.Ekranlar
     {
         private readonly List<Image> yuklenenResimler = new();
         private bool yukleniyor;
+        private Font kalin;
 
         public Stok()
         {
             InitializeComponent();
             TabloyuKur();
+            pnlUst.SizeChanged += (_, _) => SuzgeciYerlestir();
+        }
+
+        // Arama kutusu süzgeçlerle düğmelerin arasına sığmıyorsa (dar pencere) alt satıra iner
+        private void SuzgeciYerlestir()
+        {
+            int sol = cmbModel.Right + LogicalToDeviceUnits(13);
+            int en = btnDuzenle.Left - LogicalToDeviceUnits(12) - sol;
+            bool altSatir = en < LogicalToDeviceUnits(160);
+            int satir = LogicalToDeviceUnits(36);
+            if (altSatir) txtAra.SetBounds(lblTur.Left, cmbModel.Top + satir, cmbModel.Right - lblTur.Left, txtAra.Height);
+            else txtAra.SetBounds(sol, cmbModel.Top, en, txtAra.Height);
+            pnlUst.Height = LogicalToDeviceUnits(96) + (altSatir ? satir : 0);
         }
 
         private void Stok_Load(object sender, EventArgs e)
         {
             yukleniyor = true;
             Yardimci.TabloBicimle(dgvStok);
+            kalin = new Font(dgvStok.Font, FontStyle.Bold);
+            Disposed += (_, _) => kalin.Dispose();
+            dgvStok.SizeChanged += (_, _) => SutunlariYerlestir();
             SabitRenkleriUygula();
             TurleriYukle();
             ModelleriYukle(null);
@@ -34,9 +51,11 @@ namespace TeknikServis.Ekranlar
         {
             dgvStok.Columns.Clear();
             dgvStok.AutoGenerateColumns = false;
+            Yardimci.SatirlariSar(dgvStok); // dar pencerede parça adı ve model kesilmez, alt satıra iner
 
             var colFoto = new DataGridViewImageColumn
             {
+                CellTemplate = new FotoHucresi(),
                 Name = "Foto",
                 HeaderText = "Foto",
                 ImageLayout = DataGridViewImageCellLayout.Zoom,
@@ -44,18 +63,43 @@ namespace TeknikServis.Ekranlar
                 Resizable = DataGridViewTriState.False
             };
             dgvStok.Columns.Add(colFoto);
-            dgvStok.Columns.Add(new DataGridViewTextBoxColumn { Name = "ParcaAdi", HeaderText = "Parça adı", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
-            dgvStok.Columns.Add(new DataGridViewTextBoxColumn { Name = "TurAdi", HeaderText = "Tür", Width = 110 });
-            dgvStok.Columns.Add(new DataGridViewTextBoxColumn { Name = "UyumluModel", HeaderText = "Uyumlu model", Width = 175 });
+            dgvStok.Columns.Add(new DataGridViewTextBoxColumn { Name = "ParcaAdi", HeaderText = "Parça adı", FillWeight = 983 });
+            dgvStok.Columns.Add(new DataGridViewTextBoxColumn { Name = "TurAdi", HeaderText = "Tür", FillWeight = 110 });
+            dgvStok.Columns.Add(new DataGridViewTextBoxColumn { Name = "UyumluModel", HeaderText = "Uyumlu model", FillWeight = 175, MinimumWidth = 120, Tag = "serbest" });
             dgvStok.Columns.Add(SagSutun("Stok", "Stok", 66));
             dgvStok.Columns.Add(SagSutun("Kritik", "Kritik", 66));
             dgvStok.Columns.Add(SagSutun("Alis", "Alış", 92));
             dgvStok.Columns.Add(SagSutun("Satis", "Satış", 92));
+            foreach (string ad in new[] { "TurAdi", "Stok", "Kritik", "Alis", "Satis" })
+                dgvStok.Columns[ad].DefaultCellStyle.WrapMode = DataGridViewTriState.False;
         }
 
-        private static DataGridViewTextBoxColumn SagSutun(string ad, string baslik, int genislik)
+        // Geniş pencerede sütunlar sabit, kalan yer parça adınındır; dar pencerede genişlikler içerikten hesaplanır
+        private void SutunlariYerlestir()
         {
-            var c = new DataGridViewTextBoxColumn { Name = ad, HeaderText = baslik, Width = genislik };
+            var adSutunu = dgvStok.Columns["ParcaAdi"];
+            var sabitler = dgvStok.Columns.Cast<DataGridViewColumn>().Where(c => c is DataGridViewTextBoxColumn && c != adSutunu).ToList();
+            int adEni = dgvStok.ClientSize.Width - dgvStok.Columns["Foto"].Width - SystemInformation.VerticalScrollBarWidth
+                - sabitler.Sum(c => LogicalToDeviceUnits((int)c.FillWeight));
+            if (adEni < LogicalToDeviceUnits(240))
+            {
+                adSutunu.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+                Yardimci.SutunlariYerlestir(dgvStok);
+                return;
+            }
+            foreach (var c in sabitler) c.Width = LogicalToDeviceUnits((int)c.FillWeight);
+            adSutunu.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+        }
+
+        /// <summary>Satır yüksekliğini fotoğraf değil metin belirler; fotoğraf hücreye sığdırılır.</summary>
+        private sealed class FotoHucresi : DataGridViewImageCell
+        {
+            protected override Size GetPreferredSize(Graphics g, DataGridViewCellStyle stil, int satir, Size sinir) => new(1, 1);
+        }
+
+        private static DataGridViewTextBoxColumn SagSutun(string ad, string baslik, int oran)
+        {
+            var c = new DataGridViewTextBoxColumn { Name = ad, HeaderText = baslik, FillWeight = oran };
             c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
             return c;
@@ -127,15 +171,10 @@ namespace TeknikServis.Ekranlar
                 kosullar.Add("p.UyumluModelID = @mod");
                 parametreler.Add(("@mod", modelId.Value));
             }
-            if (ara.Length > 0)
-            {
-                kosullar.Add("(p.ParcaAdi LIKE @ara OR IFNULL(m.Marka || ' ' || m.ModelAdi, '') LIKE @ara)");
-                parametreler.Add(("@ara", "%" + ara + "%"));
-            }
 
             string where = kosullar.Count > 0 ? "WHERE " + string.Join(" AND ", kosullar) : "";
             string sql =
-                "SELECT p.ParcaID, p.ParcaAdi, t.TurAdi, " +
+                "SELECT p.ParcaID, p.ParcaAdi, t.TurAdi, IFNULL(m.Marka || ' ' || m.ModelAdi, '') AS ModelMetni, " +
                 "       CASE WHEN p.UyumluModelID IS NULL THEN 'Genel' ELSE m.Marka || ' ' || m.ModelAdi END AS UyumluModel, " +
                 "       p.StokMiktari, p.KritikStok, p.AlisFiyati, p.SatisFiyati, p.FotoDosya " +
                 "FROM Parcalar p " +
@@ -148,9 +187,11 @@ namespace TeknikServis.Ekranlar
             Bitmap yerTutucu = YerTutucuResim(50, 38, Ikon.Kutu);
             yuklenenResimler.Add(yerTutucu);
 
-            int kritikSayisi = 0;
+            int kritikSayisi = 0, gorunen = 0;
             foreach (DataRow r in dt.Rows)
             {
+                if (!TrArama.Uyar(r, ara, "ParcaAdi", "ModelMetni")) continue; // Türkçe harf duyarlı arama (SQLite LIKE değil)
+                gorunen++;
                 int id = Convert.ToInt32(r["ParcaID"]);
                 int stok = Convert.ToInt32(r["StokMiktari"]);
                 int kritik = Convert.ToInt32(r["KritikStok"]);
@@ -172,11 +213,13 @@ namespace TeknikServis.Ekranlar
                     Yardimci.Para(Convert.ToDecimal(r["SatisFiyati"]))
                 );
                 dgvStok.Rows[idx].Tag = new SatirBilgi(id, kritikMi);
+                if (kritikMi) dgvStok.Rows[idx].DefaultCellStyle.Font = kalin;
             }
+            SutunlariYerlestir();
 
             lblOzet.Text = kritikSayisi > 0
-                ? $"{dt.Rows.Count} parça · {kritikSayisi} parça kritik seviyede"
-                : $"{dt.Rows.Count} parça · tüm stoklar yeterli";
+                ? $"{gorunen} parça · {kritikSayisi} parça kritik seviyede"
+                : $"{gorunen} parça · tüm stoklar yeterli";
         }
 
         private void ResimleriTemizle()
@@ -196,7 +239,6 @@ namespace TeknikServis.Ekranlar
                 var (zemin, yazi) = KritikRenkleri();
                 e.CellStyle.BackColor = zemin;
                 e.CellStyle.ForeColor = yazi;
-                e.CellStyle.Font = new Font(dgvStok.Font, FontStyle.Bold);
             }
         }
 

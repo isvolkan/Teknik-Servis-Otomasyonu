@@ -12,7 +12,6 @@ namespace TeknikServis.Ekranlar
         /// <summary>Tablo satırının arkasındaki kayıt.</summary>
         private record Kisi(int Id, string Ad, Rol Rol, bool Aktif, Image Foto);
 
-        private static readonly CompareInfo Turkce = new CultureInfo("tr-TR").CompareInfo;
 
         public PersonelYonetimi()
         {
@@ -22,6 +21,7 @@ namespace TeknikServis.Ekranlar
         private void PersonelYonetimi_Load(object sender, EventArgs e)
         {
             Yardimci.TabloBicimle(dgvPersonel);
+            dgvPersonel.SizeChanged += (_, _) => Yardimci.SutunlariYerlestir(dgvPersonel);
             foreach (DataGridViewColumn sutun in dgvPersonel.Columns)
                 sutun.SortMode = DataGridViewColumnSortMode.NotSortable;
             cmbRol.SelectedIndex = 0;
@@ -34,6 +34,7 @@ namespace TeknikServis.Ekranlar
 
         private void Listele(int seciliId = 0)
         {
+            bool istendi = seciliId != 0;
             if (seciliId == 0) seciliId = Secili?.Id ?? 0;
             var tablo = Veritabani.Tablo(
                 "SELECT KullaniciID, AdSoyad, KullaniciAdi, Rol, Telefon, FotoDosya, AktifMi FROM Kullanicilar " +
@@ -51,7 +52,7 @@ namespace TeknikServis.Ekranlar
                 // Açılır listedeki sıra Rol enum sırasıyla aynı (0: tüm roller)
                 if (cmbRol.SelectedIndex > 0 && (int)rol != cmbRol.SelectedIndex - 1) continue;
                 string metin = $"{r["AdSoyad"]} {r["KullaniciAdi"]} {r["Telefon"]}";
-                if (aranan.Length > 0 && Turkce.IndexOf(metin, aranan, CompareOptions.IgnoreCase) < 0) continue;
+                if (aranan.Length > 0 && !TrArama.Icerir(metin, aranan)) continue;
 
                 var kisi = new Kisi(Convert.ToInt32(r["KullaniciID"]), (string)r["AdSoyad"], rol, aktifMi,
                                     MudurFoto.Yukle(r["FotoDosya"] as string));
@@ -60,6 +61,9 @@ namespace TeknikServis.Ekranlar
                 dgvPersonel.Rows[i].Tag = kisi;
                 if (kisi.Id == seciliId) dgvPersonel.CurrentCell = dgvPersonel.Rows[i].Cells[1];
             }
+            Yardimci.SutunlariYerlestir(dgvPersonel);
+            // İşlem yapılan kişi süzgeç yüzünden listede yoksa başkası seçilmesin
+            if (istendi) Yardimci.SatirSec(dgvPersonel, tag => (tag as Kisi)?.Id == seciliId);
             lblOzet.Text = $"{tablo.Rows.Count} personel · {aktif} aktif · {tablo.Rows.Count - aktif} pasif";
             DugmeleriAyarla();
         }
@@ -146,8 +150,17 @@ namespace TeknikServis.Ekranlar
                 : $"{kisi.Ad} yeniden aktif yapılsın mı?";
             if (MessageBox.Show(this, soru, "Personel", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
-            Veritabani.Calistir("UPDATE Kullanicilar SET AktifMi = @a WHERE KullaniciID = @id",
-                                ("@a", kisi.Aktif ? 0 : 1), ("@id", kisi.Id));
+            IsAktarimi aktarim = null;
+            if (kisi.Aktif && !IsAktar.Sor(this, kisi.Id, kisi.Ad, out aktarim)) return;
+            try
+            {
+                if (kisi.Aktif) ServisIslemleri.PersonelPasifYap(kisi.Id, aktarim);
+                else Yazma.Calistir("UPDATE Kullanicilar SET AktifMi = 1 WHERE KullaniciID = @id", ("@id", kisi.Id));
+            }
+            catch (InvalidOperationException hata)
+            {
+                MessageBox.Show(this, HataBildirimi.Cevir(hata), "Personel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
             Listele(kisi.Id);
         }
     }

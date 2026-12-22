@@ -32,14 +32,16 @@ namespace TeknikServis.Formlar.Giris
 
         private void btnGiris_Click(object sender, EventArgs e)
         {
-            if (Dogrula(txtKullaniciAdi.Text, txtSifre.Text))
+            bool bos = string.IsNullOrWhiteSpace(txtKullaniciAdi.Text) || txtSifre.Text.Length == 0;
+            if (!bos && Dogrula(txtKullaniciAdi.Text, txtSifre.Text))
             {
                 GirisBasarili?.Invoke(this, new GirisSonucuEventArgs(GirisTuru.Uye));
                 return;
             }
+            lblHata.Text = bos ? "Alanları doldurun." : "Kullanıcı adı veya şifre hatalı";
             lblHata.Visible = true;
             txtSifre.Clear();
-            txtSifre.Focus();
+            (bos && string.IsNullOrWhiteSpace(txtKullaniciAdi.Text) ? txtKullaniciAdi : txtSifre).Focus();
         }
 
         private void btnIptal_Click(object sender, EventArgs e)
@@ -50,8 +52,8 @@ namespace TeknikServis.Formlar.Giris
         /// <summary>Kullanıcı adı + şifre doğruysa Oturum'u müşteri olarak doldurur.</summary>
         public static bool Dogrula(string kullaniciAdi, string sifre)
         {
-            string ka = (kullaniciAdi ?? "").Trim();
-            if (ka.Length == 0) return false;
+            string ka = GirdiDenetimi.KayitliKullaniciAdi("Musteriler", kullaniciAdi);
+            if (ka == null) return false;
 
             var tablo = Veritabani.Tablo(
                 "SELECT MusteriID, AdSoyad, SifreHash, TemaKoyu FROM Musteriler WHERE KullaniciAdi = @ka",

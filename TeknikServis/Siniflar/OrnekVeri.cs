@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using System.Globalization;
 
 namespace TeknikServis.Siniflar
 {
@@ -10,16 +11,19 @@ namespace TeknikServis.Siniflar
     {
         private static SqliteConnection baglanti;
         private static SqliteTransaction islem;
+        private static string fotoKlasoru;
         private static DateTime bugun;
         private static double adimSaat; // Akis'ta iki durum arası süre
         private static int geciciNo;
 
-        public static void Yukle()
+        /// <summary>Şeması kurulmuş boş veritabanını tek transaction'da doldurur; görselleri verilen klasöre yazar.</summary>
+        internal static void Yukle(SqliteConnection hedef, string gorselKlasoru)
         {
             bugun = DateTime.Now;
             adimSaat = 12;
             geciciNo = 0;
-            using (baglanti = Veritabani.Baglanti())
+            baglanti = hedef;
+            fotoKlasoru = gorselKlasoru;
             using (islem = baglanti.BeginTransaction())
             {
                 Doldur();
@@ -42,11 +46,11 @@ namespace TeknikServis.Siniflar
             // ---- Personel (her rolden) ----
             const string kSql = "INSERT INTO Kullanicilar (AdSoyad, KullaniciAdi, SifreHash, Rol, Telefon, TemaKoyu, AktifMi, KayitTarihi) " +
                                 "VALUES (@ad, @ka, @s, @rol, @tel, 0, 1, @t)";
-            long ayse = Ekle(kSql, ("@ad", "Ayşe Yılmaz"), ("@ka", "ayse"), ("@s", sifre), ("@rol", "Kabul"), ("@tel", "0532 100 00 01"), ("@t", Gun(240)));
-            long ali = Ekle(kSql, ("@ad", "Ali Demir"), ("@ka", "ali"), ("@s", sifre), ("@rol", "Teknisyen"), ("@tel", "0532 100 00 02"), ("@t", Gun(240)));
+            long serkan = Ekle(kSql, ("@ad", "İsmail Serkan Volkan"), ("@ka", "serkan"), ("@s", sifre), ("@rol", "Kabul"), ("@tel", "0532 100 00 01"), ("@t", Gun(240)));
+            long berk = Ekle(kSql, ("@ad", "Berk Efe Aktaş"), ("@ka", "berk"), ("@s", sifre), ("@rol", "Teknisyen"), ("@tel", "0532 100 00 02"), ("@t", Gun(240)));
             long can = Ekle(kSql, ("@ad", "Can Öztürk"), ("@ka", "can"), ("@s", sifre), ("@rol", "Teknisyen"), ("@tel", "0532 100 00 03"), ("@t", Gun(230)));
-            long deniz = Ekle(kSql, ("@ad", "Deniz Kaya"), ("@ka", "deniz"), ("@s", sifre), ("@rol", "Depo"), ("@tel", "0532 100 00 04"), ("@t", Gun(240)));
-            Ekle(kSql, ("@ad", "Murat Şahin"), ("@ka", "admin"), ("@s", sifre), ("@rol", "Mudur"), ("@tel", "0532 100 00 05"), ("@t", Gun(250)));
+            long ilke = Ekle(kSql, ("@ad", "İlke Ulutürk"), ("@ka", "ilke"), ("@s", sifre), ("@rol", "Depo"), ("@tel", "0532 100 00 04"), ("@t", Gun(240)));
+            Ekle(kSql, ("@ad", "Umutcan Batasul"), ("@ka", "umutcan"), ("@s", sifre), ("@rol", "Mudur"), ("@tel", "0532 100 00 05"), ("@t", Gun(250)));
 
             // ---- Müşteriler: 1 üye + 5 üyesiz ----
             long mehmet = Ekle("INSERT INTO Musteriler (AdSoyad, Telefon, Eposta, Adres, KullaniciAdi, SifreHash, TemaKoyu, KayitTarihi) " +
@@ -65,10 +69,10 @@ namespace TeknikServis.Siniflar
                 digerleri.Add(Ekle(mSql, ("@ad", ad), ("@tel", tel), ("@t", Gun(200))));
 
             // ---- Cihaz türleri ----
-            long telefon = Ekle("INSERT INTO CihazTurleri (TurAdi) VALUES ('Telefon')");
+            long telefon = Ekle("INSERT INTO CihazTurleri (TurAdi, TasimaSinifi) VALUES ('Telefon', 'Kucuk')");
             long tv = Ekle("INSERT INTO CihazTurleri (TurAdi) VALUES ('Televizyon')");
             long laptop = Ekle("INSERT INTO CihazTurleri (TurAdi) VALUES ('Laptop')");
-            long tablet = Ekle("INSERT INTO CihazTurleri (TurAdi) VALUES ('Tablet')");
+            long tablet = Ekle("INSERT INTO CihazTurleri (TurAdi, TasimaSinifi) VALUES ('Tablet', 'Kucuk')");
             long evAleti = Ekle("INSERT INTO CihazTurleri (TurAdi) VALUES ('Küçük ev aleti')");
 
             // ---- Model kataloğu (15 model) ----
@@ -126,31 +130,31 @@ namespace TeknikServis.Siniflar
             Hizmet(evAleti, "Genel onarım işçiliği", 350);
 
             // Kişiler (hareket kayıtlarında kimin yaptığı)
-            var kisi = new Kisiler(ayse, deniz);
+            var kisi = new Kisiler(serkan, ilke);
 
             // ---- Servis kayıtları (her durumdan en az biri) ----
             // 1) Teklif bekliyor — üye müşterinin iPhone'u
-            long s1 = Servis(c1, ayse, ali, 6, "Ekran kırık, dokunmatik yer yer çalışmıyor", "Kılıf",
+            long s1 = Servis(c1, serkan, berk, 6, "Ekran kırık, dokunmatik yer yer çalışmıyor", "Kılıf",
                              "Ekranın sol üst köşesi kırık", true, "Ekran değişimi gerekiyor", Durumlar.TeklifBekliyor, false, "Elden", null);
-            Akis(s1, 6, ali, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor);
+            Akis(s1, 6, berk, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor);
             Teklif(s1, "A", "Orijinal ekran değişimi (parça + işçilik)", 4500, "Bekliyor", 5);
             Teklif(s1, "B", "Muadil ekran değişimi (parça + işçilik)", 2900, "Bekliyor", 5);
             Bildirim(s1, "{fis} numaralı kaydınız için tamir seçenekleri hazır. Lütfen birini onaylayın.", false, 5);
 
             // 2) Teslim edildi — üye müşterinin laptopu
-            long s2 = Servis(c2, ayse, can, 20, "Bazı tuşlar basmıyor", "Şarj adaptörü",
+            long s2 = Servis(c2, serkan, can, 20, "Bazı tuşlar basmıyor", "Şarj adaptörü",
                              "Yok", true, "Klavyeye sıvı temas izi var", Durumlar.TeslimEdildi, false, "Elden", null);
             DateTime t2 = Akis(s2, 20, can, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor,
                                Durumlar.Tamirde, Durumlar.SonKontrol, Durumlar.TeslimeHazir, Durumlar.TeslimEdildi);
             Teklif(s2, "A", "Klavye değişimi (parça + işçilik)", 1550, "Onaylandı", 19);
             Teklif(s2, "B", "Klavye temizliği ve onarım denemesi", 700, "Reddedildi", 19);
             Talep(s2, pKlavye, 1, can, "Verildi", null, 18, 18);
-            Odeme(s2, 1550, "Kart", t2, ayse);
+            Odeme(s2, 1550, "Kart", t2, serkan);
             Teslim(s2, t2, 1550, garanti: true);
             Bildirim(s2, "{fis} numaralı cihazınız teslime hazır.", true, 17);
 
             // 3) Tamirde — parça talebi depoda bekliyor
-            long s3 = Servis(c3, ayse, can, 9, "Telefon düştü, ekran görüntü vermiyor", "Yok",
+            long s3 = Servis(c3, serkan, can, 9, "Telefon düştü, ekran görüntü vermiyor", "Yok",
                              "Kasa köşesinde ezik", true, "Ekran paneli arızalı", Durumlar.Tamirde, false, "Kargo", "YK-458812390");
             Akis(s3, 9, can, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor, Durumlar.Tamirde);
             Teklif(s3, "A", "Orijinal ekran değişimi (parça + işçilik)", 6200, "Onaylandı", 8);
@@ -159,25 +163,25 @@ namespace TeknikServis.Siniflar
             Bildirim(s3, "{fis} numaralı kaydınız için tamir seçenekleri hazır. Lütfen birini onaylayın.", true, 8);
 
             // 4) Parça bekliyor — T-con kartı sipariş edildi
-            long s4 = Servis(c4, ayse, ali, 12, "Ses var görüntü yok", "Kumanda",
+            long s4 = Servis(c4, serkan, berk, 12, "Ses var görüntü yok", "Kumanda",
                              "Yok", true, "Arka aydınlatma çalışıyor, görüntü kartı şüpheli", Durumlar.ParcaBekliyor, false, "Elden", null);
-            Akis(s4, 12, ali, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor, Durumlar.Tamirde, Durumlar.ParcaBekliyor);
+            Akis(s4, 12, berk, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor, Durumlar.Tamirde, Durumlar.ParcaBekliyor);
             Teklif(s4, "A", "T-con kartı değişimi (parça + işçilik)", 3500, "Onaylandı", 11);
             Ucret(s4, 3500);
-            Talep(s4, pTcon, 1, ali, "Sipariş edildi", "Anadolu Elektronik Parça", 10, null);
+            Talep(s4, pTcon, 1, berk, "Sipariş edildi", "Anadolu Elektronik Parça", 10, null);
 
             // 5) Kabul edildi — bugün geldi
-            long s5 = Servis(c5, ayse, can, 0, "Açılmıyor, şarj ışığı yanıyor", "Şarj adaptörü, çanta",
+            long s5 = Servis(c5, serkan, can, 0, "Açılmıyor, şarj ışığı yanıyor", "Şarj adaptörü, çanta",
                              "Menteşe gevşek", false, "Güç düğmesine tepki yok", Durumlar.KabulEdildi, false, "Elden", null);
             Akis(s5, 0, can, kisi, Durumlar.KabulEdildi);
 
             // 6) Ön kontrol — teknisyenin işlerine düştü
-            long s6 = Servis(c6, ayse, ali, 2, "Dokunmatik tepki vermiyor", "Yok",
+            long s6 = Servis(c6, serkan, berk, 2, "Dokunmatik tepki vermiyor", "Yok",
                              "Ekranda çizikler", true, "Dokunmatik panel arızalı olabilir", Durumlar.OnKontrol, false, "Kargo", "AR-77120045");
-            Akis(s6, 2, ali, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol);
+            Akis(s6, 2, berk, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol);
 
             // 7) Son kontrol — tamir bitti, kabulde son test bekliyor
-            long s7 = Servis(c7, ayse, can, 10, "Isıtmıyor", "Sepet",
+            long s7 = Servis(c7, serkan, can, 10, "Isıtmıyor", "Sepet",
                              "Yok", true, "Rezistans kopuk", Durumlar.SonKontrol, false, "Elden", null);
             Akis(s7, 10, can, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor, Durumlar.Tamirde, Durumlar.SonKontrol);
             Teklif(s7, "A", "Rezistans değişimi (parça + işçilik)", 950, "Onaylandı", 9);
@@ -185,33 +189,33 @@ namespace TeknikServis.Siniflar
             Talep(s7, pRezistans, 1, can, "Verildi", null, 8, 8);
 
             // 8) Teslime hazır
-            long s8 = Servis(c8, ayse, ali, 15, "Ekranda karanlık şeritler var", "Kumanda",
+            long s8 = Servis(c8, serkan, berk, 15, "Ekranda karanlık şeritler var", "Kumanda",
                              "Yok", true, "LED barlarda arıza", Durumlar.TeslimeHazir, false, "Elden", null);
-            Akis(s8, 15, ali, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor,
+            Akis(s8, 15, berk, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor,
                  Durumlar.Tamirde, Durumlar.SonKontrol, Durumlar.TeslimeHazir);
             Teklif(s8, "A", "LED bar seti değişimi (parça + işçilik)", 2600, "Onaylandı", 14);
-            Talep(s8, pLedBar, 1, ali, "Verildi", null, 13, 13);
+            Talep(s8, pLedBar, 1, berk, "Verildi", null, 13, 13);
             Bildirim(s8, "{fis} numaralı cihazınız teslime hazır.", false, 11);
             Ucret(s8, 2600);
 
             // 9) İade edildi — müşteri teklifi reddetti, inceleme ücreti alındı
-            long s9 = Servis(c9, ayse, can, 18, "Şarj olmuyor, ısınıyor", "Şarj kablosu",
+            long s9 = Servis(c9, serkan, can, 18, "Şarj olmuyor, ısınıyor", "Şarj kablosu",
                              "Arka kapak çatlak", true, "Anakart şarj entegresi şüpheli", Durumlar.IadeEdildi, true, "Elden", null);
             DateTime t9 = Akis(s9, 18, can, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor,
                                Durumlar.TeslimeHazir, Durumlar.IadeEdildi);
             Teklif(s9, "A", "Anakart onarımı", 1800, "Reddedildi", 17);
             Teklif(s9, "B", "Şarj soketi değişimi (denenecek)", 650, "Reddedildi", 17);
             Bildirim(s9, "{fis} numaralı kaydınız için tamir seçenekleri hazır. Lütfen birini onaylayın.", true, 17);
-            Odeme(s9, 250, "Nakit", t9, ayse);
+            Odeme(s9, 250, "Nakit", t9, serkan);
             Teslim(s9, t9, 250, garanti: false);
 
             // 10) Teslim edildi — en eski kayıt
-            long s10 = Servis(c10, ayse, ali, 21, "Çekiş gücü düştü, kesik kesik çalışıyor", "Başlıklar, şarj aleti",
+            long s10 = Servis(c10, serkan, berk, 21, "Çekiş gücü düştü, kesik kesik çalışıyor", "Başlıklar, şarj aleti",
                               "Yok", true, "Filtre tıkalı, motor bakımı gerekli", Durumlar.TeslimEdildi, false, "Kargo", "MNG-55102887");
-            DateTime t10 = Akis(s10, 21, ali, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor,
+            DateTime t10 = Akis(s10, 21, berk, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor,
                                 Durumlar.Tamirde, Durumlar.SonKontrol, Durumlar.TeslimeHazir, Durumlar.TeslimEdildi);
             Teklif(s10, "A", "Motor bakımı ve filtre temizliği", 850, "Onaylandı", 20);
-            Odeme(s10, 850, "Nakit", t10, ayse);
+            Odeme(s10, 850, "Nakit", t10, serkan);
             Teslim(s10, t10, 850, garanti: true);
 
             // ---- Ön kontrol fotoğrafları (yer tutucu resimler Fotograflar/ klasörüne çizilir) ----
@@ -222,7 +226,7 @@ namespace TeknikServis.Siniflar
 
             // ---- Diğer açık kayıtlar ----
             // Teklif bekliyor — üç seçenekli
-            long a1 = Servis(Cihaz(digerleri[5], pavilion, "5CD9087KLM", "Gümüş"), ayse, can, 3, "Açılışta mavi ekran veriyor", "Şarj adaptörü",
+            long a1 = Servis(Cihaz(digerleri[5], pavilion, "5CD9087KLM", "Gümüş"), serkan, can, 3, "Açılışta mavi ekran veriyor", "Şarj adaptörü",
                              "Kapakta çizik", true, "Disk sağlığı kötü", Durumlar.TeklifBekliyor, false, "Elden", null);
             Akis(a1, 3, can, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor);
             Teklif(a1, "A", "SSD değişimi ve işletim sistemi kurulumu", 2400, "Bekliyor", 2);
@@ -231,17 +235,17 @@ namespace TeknikServis.Siniflar
             Bildirim(a1, "{fis} numaralı kaydınız için tamir seçenekleri hazır. Lütfen birini onaylayın.", false, 2);
 
             // Teslime hazır — üye müşterinin ikinci açık kaydı
-            long a2 = Servis(Cihaz(mehmet, ipad, "DMPQW7RT5", "Gümüş"), ayse, ali, 5, "Ekran camı çatlak", "Kılıf",
+            long a2 = Servis(Cihaz(mehmet, ipad, "DMPQW7RT5", "Gümüş"), serkan, berk, 5, "Ekran camı çatlak", "Kılıf",
                              "Sağ alt köşe çatlak", true, "Ekran değişimi gerekiyor", Durumlar.TeslimeHazir, false, "Elden", null);
-            Akis(a2, 5, ali, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor,
+            Akis(a2, 5, berk, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor,
                  Durumlar.Tamirde, Durumlar.SonKontrol, Durumlar.TeslimeHazir);
             Teklif(a2, "A", "iPad ekran değişimi (parça + işçilik)", 4300, "Onaylandı", 4);
-            Talep(a2, pIpadEkran, 1, ali, "Verildi", null, 4, 3);
+            Talep(a2, pIpadEkran, 1, berk, "Verildi", null, 4, 3);
             Ucret(a2, 4300);
             Bildirim(a2, "{fis} numaralı cihazınız teslime hazır.", true, 2.5);
 
             // Teslime hazır
-            long a3 = Servis(Cihaz(digerleri[6], iphone13, "F2LZM4TT7Q2", "Mavi"), ayse, can, 4, "Batarya çabuk bitiyor", "Yok",
+            long a3 = Servis(Cihaz(digerleri[6], iphone13, "F2LZM4TT7Q2", "Mavi"), serkan, can, 4, "Batarya çabuk bitiyor", "Yok",
                              "Yok", true, "Batarya sağlığı %68", Durumlar.TeslimeHazir, false, "Elden", null);
             Akis(a3, 4, can, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor,
                  Durumlar.Tamirde, Durumlar.SonKontrol, Durumlar.TeslimeHazir);
@@ -250,23 +254,23 @@ namespace TeknikServis.Siniflar
             Ucret(a3, 1800);
 
             // Tamirde — stokta bulunan parça için bekleyen talepler
-            long a4 = Servis(Cihaz(digerleri[7], vivobook, "M3N0CV11223", "Gri"), ayse, ali, 3, "Çok yavaş açılıyor", "Şarj adaptörü",
+            long a4 = Servis(Cihaz(digerleri[7], vivobook, "M3N0CV11223", "Gri"), serkan, berk, 3, "Çok yavaş açılıyor", "Şarj adaptörü",
                              "Yok", true, "Eski disk arızalı", Durumlar.Tamirde, false, "Elden", null);
-            Akis(a4, 3, ali, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor, Durumlar.Tamirde);
+            Akis(a4, 3, berk, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor, Durumlar.Tamirde);
             Teklif(a4, "A", "SSD yükseltme (parça + işçilik)", 2400, "Onaylandı", 2);
             Ucret(a4, 2400);
-            Talep(a4, pSsd, 1, ali, "Bekliyor", null, 1.2, null);
-            Talep(a4, pMacun, 1, ali, "Bekliyor", null, 1.1, null);
+            Talep(a4, pSsd, 1, berk, "Bekliyor", null, 1.2, null);
+            Talep(a4, pMacun, 1, berk, "Bekliyor", null, 1.1, null);
 
             // Parça bekliyor — iPhone ekranı sipariş edildi
-            long a5 = Servis(Cihaz(digerleri[8], iphone13, "F2LHH8PL3X9", "Pembe"), ayse, can, 6, "Ekranda yeşil çizgiler", "Yok",
+            long a5 = Servis(Cihaz(digerleri[8], iphone13, "F2LHH8PL3X9", "Pembe"), serkan, can, 6, "Ekranda yeşil çizgiler", "Yok",
                              "Yok", true, "Ekran paneli arızalı", Durumlar.ParcaBekliyor, false, "Kargo", "YK-460112875");
             Akis(a5, 6, can, kisi, Durumlar.KabulEdildi, Durumlar.OnKontrol, Durumlar.TeklifBekliyor, Durumlar.Tamirde, Durumlar.ParcaBekliyor);
             Teklif(a5, "A", "Orijinal ekran değişimi (parça + işçilik)", 4500, "Onaylandı", 5);
             Ucret(a5, 4500);
             Talep(a5, pIp13Ekran, 1, can, "Sipariş edildi", "Teknoparça Dağıtım", 4, null);
 
-            GecmisKayitlar(ayse, ali, can, kisi, digerleri, new Is[]
+            GecmisKayitlar(serkan, berk, can, kisi, digerleri, new Is[]
             {
                 new(iphone13, "Batarya çabuk bitiyor", "Batarya değişimi (parça + işçilik)", 1800, pIp13Batarya),
                 new(s26, "Şarj olmuyor", "Şarj soketi değişimi", 950, pS26Soket),
@@ -289,7 +293,7 @@ namespace TeknikServis.Siniflar
             }, c1);
 
             FisNumaralariniVer();
-            Gorseller(ayse, ali, mehmet);
+            Gorseller(serkan, berk, mehmet);
         }
 
         // ================= Geçmiş kayıtlar =================
@@ -297,7 +301,7 @@ namespace TeknikServis.Siniflar
         private record Is(long Model, string Ariza, string Cozum, decimal Tutar, long? Parca);
 
         /// <summary>Son 6 aya yayılmış teslim edilmiş ve iade edilmiş kayıtlar (ödeme, hareket, parça kullanımı).</summary>
-        private static void GecmisKayitlar(long kabul, long ali, long can, Kisiler kisi, List<long> musteriler, Is[] isler, long uyeCihazi)
+        private static void GecmisKayitlar(long kabul, long berk, long can, Kisiler kisi, List<long> musteriler, Is[] isler, long uyeCihazi)
         {
             int[] teslimSayisi = { 4, 7, 9, 6, 8, 5 }; // [0] bu ay, [5] beş ay önce
             int[] iadeSayisi = { 0, 1, 1, 0, 1, 0 };
@@ -316,7 +320,7 @@ namespace TeknikServis.Siniflar
                         : ayBasi.AddTicks((bugun - ayBasi).Ticks / (toplam + 1) * (i + 1));
 
                     var isi = isler[no % isler.Length];
-                    long teknisyen = no % 2 == 0 ? ali : can;
+                    long teknisyen = no % 2 == 0 ? berk : can;
                     // Üye müşterinin eski bir kaydı (telefonunun batarya değişimi)
                     long cihaz = no == 18 && isi.Model == isler[0].Model
                         ? uyeCihazi
@@ -375,26 +379,26 @@ namespace TeknikServis.Siniflar
         // ================= Görseller =================
 
         /// <summary>Model ve parça görselleri ile iki personelin ve üye müşterinin avatarı.</summary>
-        private static void Gorseller(long ayse, long ali, long mehmet)
+        private static void Gorseller(long serkan, long berk, long mehmet)
         {
             foreach (var r in Satirlar("SELECT m.ModelID, t.TurAdi, m.Marka, m.ModelAdi FROM Modeller m JOIN CihazTurleri t ON t.TurID = m.TurID"))
             {
                 string dosya = $"model_ornek_{r[0]}.png";
-                OrnekGorsel.Model(dosya, (string)r[1], (string)r[2], (string)r[3]);
+                OrnekGorsel.Model(Path.Combine(fotoKlasoru, dosya), (string)r[1], (string)r[2], (string)r[3]);
                 Ekle("UPDATE Modeller SET FotoDosya = @f WHERE ModelID = @id", ("@f", dosya), ("@id", r[0]));
             }
             foreach (var r in Satirlar("SELECT p.ParcaID, t.TurAdi FROM Parcalar p JOIN CihazTurleri t ON t.TurID = p.TurID"))
             {
                 string dosya = $"parca_ornek_{r[0]}.png";
-                OrnekGorsel.Parca(dosya, (string)r[1]);
+                OrnekGorsel.Parca(Path.Combine(fotoKlasoru, dosya), (string)r[1]);
                 Ekle("UPDATE Parcalar SET FotoDosya = @f WHERE ParcaID = @id", ("@f", dosya), ("@id", r[0]));
             }
 
-            OrnekGorsel.Avatar("avatar_ayse.png", "Ayşe Yılmaz", "#0D9488");
-            OrnekGorsel.Avatar("avatar_ali.png", "Ali Demir", "#2563EB");
-            OrnekGorsel.Avatar("avatar_mehmet.png", "Mehmet Aydın", "#7C3AED");
-            Ekle("UPDATE Kullanicilar SET FotoDosya = 'avatar_ayse.png' WHERE KullaniciID = @id", ("@id", ayse));
-            Ekle("UPDATE Kullanicilar SET FotoDosya = 'avatar_ali.png' WHERE KullaniciID = @id", ("@id", ali));
+            OrnekGorsel.Avatar(Path.Combine(fotoKlasoru, "avatar_serkan.png"), "İsmail Serkan Volkan", "#0D9488");
+            OrnekGorsel.Avatar(Path.Combine(fotoKlasoru, "avatar_berk.png"), "Berk Efe Aktaş", "#2563EB");
+            OrnekGorsel.Avatar(Path.Combine(fotoKlasoru, "avatar_mehmet.png"), "Mehmet Aydın", "#7C3AED");
+            Ekle("UPDATE Kullanicilar SET FotoDosya = 'avatar_serkan.png' WHERE KullaniciID = @id", ("@id", serkan));
+            Ekle("UPDATE Kullanicilar SET FotoDosya = 'avatar_berk.png' WHERE KullaniciID = @id", ("@id", berk));
             Ekle("UPDATE Musteriler SET FotoDosya = 'avatar_mehmet.png' WHERE MusteriID = @id", ("@id", mehmet));
         }
 
@@ -418,7 +422,7 @@ namespace TeknikServis.Siniflar
 
         private record Kisiler(long Kabul, long Depo);
 
-        private static string Gun(double gunOnce) => bugun.AddDays(-gunOnce).ToString(Veritabani.TarihBicimi);
+        private static string Gun(double gunOnce) => Yardimci.VeritabaniTarihi(bugun.AddDays(-gunOnce));
 
         private static long Ekle(string sql, params (string ad, object deger)[] parametreler)
         {
@@ -488,7 +492,7 @@ namespace TeknikServis.Siniflar
                 Ekle("INSERT INTO ServisHareketleri (ServisID, KullaniciID, EskiDurum, YeniDurum, Aciklama, Tarih) " +
                      "VALUES (@s, @k, @e, @y, @a, @t)",
                      ("@s", servis), ("@k", kim), ("@e", eski), ("@y", yeni), ("@a", aciklama),
-                     ("@t", zaman.ToString(Veritabani.TarihBicimi)));
+                     ("@t", Yardimci.VeritabaniTarihi(zaman)));
                 eski = yeni;
             }
             return zaman;
@@ -499,14 +503,15 @@ namespace TeknikServis.Siniflar
                  ("@s", servis), ("@se", secenek), ("@a", aciklama), ("@t", tutar), ("@d", durum), ("@ta", Gun(gunOnce)));
 
         private static void Talep(long servis, long parca, int adet, long talepEden, string durum, string tedarikci, double gunOnce, double? sonucGunOnce) =>
-            Ekle("INSERT INTO ParcaTalepleri (ServisID, ParcaID, Adet, TalepEdenID, Durum, Tedarikci, TalepTarihi, SonucTarihi) " +
-                 "VALUES (@s, @p, @a, @te, @d, @td, @tt, @st)",
+            Ekle("INSERT INTO ParcaTalepleri (ServisID, ParcaID, Adet, TalepEdenID, Durum, Tedarikci, TalepTarihi, SonucTarihi, BirimAlis, BirimSatis) " +
+                 "SELECT @s, @p, @a, @te, @d, @td, @tt, @st, CASE WHEN @d = 'Verildi' THEN AlisFiyati END, " +
+                 "CASE WHEN @d = 'Verildi' THEN SatisFiyati END FROM Parcalar WHERE ParcaID = @p",
                  ("@s", servis), ("@p", parca), ("@a", adet), ("@te", talepEden), ("@d", durum), ("@td", tedarikci),
                  ("@tt", Gun(gunOnce)), ("@st", sonucGunOnce.HasValue ? Gun(sonucGunOnce.Value) : null));
 
         private static void Odeme(long servis, decimal tutar, string tur, DateTime zaman, long alan) =>
             Ekle("INSERT INTO Odemeler (ServisID, Tutar, OdemeTuru, OdemeTarihi, AlanKullaniciID) VALUES (@s, @t, @tu, @z, @a)",
-                 ("@s", servis), ("@t", tutar), ("@tu", tur), ("@z", zaman.ToString(Veritabani.TarihBicimi)), ("@a", alan));
+                 ("@s", servis), ("@t", tutar), ("@tu", tur), ("@z", Yardimci.VeritabaniTarihi(zaman)), ("@a", alan));
 
         private static void Bildirim(long servis, string mesaj, bool okundu, double gunOnce) =>
             Ekle("INSERT INTO Bildirimler (ServisID, Mesaj, Okundu, Tarih) VALUES (@s, @m, @o, @t)",
@@ -515,7 +520,7 @@ namespace TeknikServis.Siniflar
         /// <summary>Fotoğraf satırı ekler; dosya yoksa üzerinde açıklama yazan basit bir resim üretir.</summary>
         private static void Foto(long servis, string dosya, string aciklama, Color renk)
         {
-            string yol = Path.Combine(Veritabani.FotoKlasoru, dosya);
+            string yol = Path.Combine(fotoKlasoru, dosya);
             if (!File.Exists(yol))
             {
                 using var resim = new Bitmap(640, 480);
@@ -536,7 +541,7 @@ namespace TeknikServis.Siniflar
         /// <summary>Teslim tarihi, ücret ve (normal teslimde) 90 günlük garanti bitişi.</summary>
         private static void Teslim(long servis, DateTime zaman, decimal ucret, bool garanti) =>
             Ekle("UPDATE ServisKayitlari SET TeslimTarihi = @t, Ucret = @u, GarantiBitis = @g WHERE ServisID = @s",
-                 ("@t", zaman.ToString(Veritabani.TarihBicimi)), ("@u", ucret),
-                 ("@g", garanti ? zaman.AddDays(90).ToString("yyyy-MM-dd") : null), ("@s", servis));
+                 ("@t", Yardimci.VeritabaniTarihi(zaman)), ("@u", ucret),
+                 ("@g", garanti ? zaman.AddDays(90).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : null), ("@s", servis));
     }
 }

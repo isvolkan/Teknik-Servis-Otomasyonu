@@ -112,7 +112,6 @@ namespace TeknikServis.Ekranlar
             // 
             // dgvPersonel
             // 
-            dgvPersonel.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvPersonel.ColumnHeadersHeight = 34;
             dgvPersonel.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             dgvPersonel.Columns.AddRange(new DataGridViewColumn[] { colFoto, colAd, colKullanici, colRol, colTelefon, colAktif });
@@ -120,6 +119,7 @@ namespace TeknikServis.Ekranlar
             dgvPersonel.Location = new Point(16, 4);
             dgvPersonel.Name = "dgvPersonel";
             dgvPersonel.RowTemplate.Height = 52;
+            dgvPersonel.RowTemplate.MinimumHeight = 52;
             dgvPersonel.Size = new Size(968, 584);
             dgvPersonel.TabIndex = 0;
             dgvPersonel.CellDoubleClick += dgvPersonel_CellDoubleClick;
@@ -129,6 +129,8 @@ namespace TeknikServis.Ekranlar
             // colFoto
             // 
             colFoto.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            colFoto.FillWeight = 1F;
+            colFoto.MinimumWidth = 64;
             colFoto.HeaderText = "";
             colFoto.Name = "colFoto";
             colFoto.Width = 64;
@@ -136,6 +138,8 @@ namespace TeknikServis.Ekranlar
             // colAd
             // 
             colAd.FillWeight = 160F;
+            colAd.Tag = "serbest";
+            colAd.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             colAd.HeaderText = "Ad soyad";
             colAd.Name = "colAd";
             // 

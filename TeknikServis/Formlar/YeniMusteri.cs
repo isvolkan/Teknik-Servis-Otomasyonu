@@ -16,20 +16,27 @@ namespace TeknikServis.Formlar
 
         private void btnKaydet_Click(object sender, EventArgs e)
         {
-            string ad = txtAd.Text.Trim(), telefon = txtTelefon.Text.Trim();
-            if (ad.Length == 0 || Yardimci.TelefonRakam(telefon).Length != 10)
+            string ad = GirdiDenetimi.Temizle(txtAd.Text), telefon = GirdiDenetimi.Temizle(txtTelefon.Text);
+            if (GirdiDenetimi.MusteriHatasi(ad, telefon, txtEposta.Text, txtAdres.Text) is { } hata)
             {
-                lblHata.Text = "Ad soyad ve 10 haneli telefon zorunlu.";
+                lblHata.Text = hata;
                 return;
             }
+            if (!GirdiDenetimi.AyniTelefonOnayi(this, telefon)) return;
 
-            MusteriId = Veritabani.Ekle(
-                "INSERT INTO Musteriler (AdSoyad, Telefon, Eposta, Adres, KayitTarihi) VALUES (@a, @t, @e, @ad, @k)",
-                ("@a", ad), ("@t", telefon), ("@e", Bos(txtEposta.Text)), ("@ad", Bos(txtAdres.Text)),
-                ("@k", Yardimci.VeritabaniTarihi(DateTime.Now)));
+            try
+            {
+                MusteriId = Yazma.Ekle(
+                    "INSERT INTO Musteriler (AdSoyad, Telefon, Eposta, Adres, KayitTarihi) VALUES (@a, @t, @e, @ad, @k)",
+                    ("@a", ad), ("@t", telefon), ("@e", GirdiDenetimi.BosIseNull(txtEposta.Text)), ("@ad", GirdiDenetimi.BosIseNull(txtAdres.Text)),
+                    ("@k", Yardimci.VeritabaniTarihi(DateTime.Now)));
+            }
+            catch (InvalidOperationException ex)
+            {
+                lblHata.Text = HataBildirimi.Cevir(ex);
+                return;
+            }
             DialogResult = DialogResult.OK;
         }
-
-        private static string Bos(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
     }
 }

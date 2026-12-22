@@ -26,11 +26,17 @@ namespace TeknikServis.Formlar
         private readonly Dictionary<Button, MenuOgesi> menuDugmeleri = new();
         private Button seciliDugme;
         private Func<UserControl> ekranOlustur; // Yenile için: açık ekranı yeniden üretir
+        private readonly Icon simge = Logo.Simge(); // Form.Icon boşsa ortak DefaultIcon döner, ona dokunulmaz
         private int okunmamisBildirim;          // üye müşterinin menü rozeti
+        // Bildirim, ekran değişmeden de doğabilir (ör. servis detayında onay): rozet kısa aralıkla tazelenir
+        private readonly System.Windows.Forms.Timer rozetZamanlayici = new() { Interval = 2000 };
 
         public AnaForm()
         {
             InitializeComponent();
+            Icon = simge;
+            rozetZamanlayici.Tick += (_, _) => RozetiYenile();
+            Disposed += (_, _) => { simge.Dispose(); rozetZamanlayici.Dispose(); };
         }
 
         /// <summary>Menüde vurgulanan öğenin başlığı (test ve durum çubuğu için).</summary>
@@ -56,12 +62,13 @@ namespace TeknikServis.Formlar
             MenuyuKur();
             TemayiUygula();
             UstBilgiyiYenile();
+            if (!Oturum.PersonelMi && !Oturum.HizliSorguMu) rozetZamanlayici.Start();
 
             if (flpMenu.Controls.Count > 0)
                 EkranAc((Button)flpMenu.Controls[0]);
         }
 
-        /// <summary>Oturumdaki role göre menü öğeleri (PROJE-PLANI.md "Ekranlar").</summary>
+        /// <summary>Oturumdaki role göre menü öğeleri.</summary>
         public static List<MenuOgesi> MenuOgeleri()
         {
             if (Oturum.HizliSorguMu)
@@ -188,7 +195,6 @@ namespace TeknikServis.Formlar
         public void UstBilgiyiYenile()
         {
             string ad = Oturum.Ad, foto = null;
-            okunmamisBildirim = 0;
             if (!Oturum.HizliSorguMu)
             {
                 var t = Veritabani.Tablo(Oturum.PersonelMi
@@ -200,11 +206,6 @@ namespace TeknikServis.Formlar
                     ad = t.Rows[0]["AdSoyad"] as string ?? ad;
                     foto = t.Rows[0]["FotoDosya"] as string;
                 }
-                if (!Oturum.PersonelMi)
-                    okunmamisBildirim = Convert.ToInt32(Veritabani.Deger(
-                        "SELECT COUNT(*) FROM Bildirimler b JOIN ServisKayitlari s ON s.ServisID = b.ServisID " +
-                        "JOIN Cihazlar c ON c.CihazID = s.CihazID WHERE b.Okundu = 0 AND c.MusteriID = @id",
-                        ("@id", Oturum.Id)) ?? 0L);
             }
 
             lblAd.Text = ad;
@@ -216,8 +217,21 @@ namespace TeknikServis.Formlar
             lblAvatar.Text = lblAvatar.Image == null ? Yardimci.BasHarfler(ad) : "";
             eski?.Dispose();
 
+            RozetiYenile();
+        }
+
+        /// <summary>Menüdeki okunmamış bildirim sayısını veritabanından okuyup rozeti yeniden çizer.</summary>
+        public void RozetiYenile()
+        {
+            okunmamisBildirim = Oturum.PersonelMi || Oturum.HizliSorguMu ? 0 : Convert.ToInt32(Veritabani.Deger(
+                "SELECT COUNT(*) FROM Bildirimler b JOIN ServisKayitlari s ON s.ServisID = b.ServisID " +
+                "JOIN Cihazlar c ON c.CihazID = s.CihazID WHERE b.Okundu = 0 AND c.MusteriID = @id",
+                ("@id", Oturum.Id)) ?? 0L);
             foreach (var dugme in menuDugmeleri.Keys) dugme.Invalidate();
         }
+
+        /// <summary>Rozetteki sayı.</summary>
+        public int OkunmamisBildirim => okunmamisBildirim;
 
         /// <summary>Menü düğmesinin sağına okunmamış sayısı rozeti çizer.</summary>
         private static void RozetCiz(Button dugme, PaintEventArgs e, int sayi)
@@ -277,7 +291,14 @@ namespace TeknikServis.Formlar
             string sql = Oturum.PersonelMi
                 ? "UPDATE Kullanicilar SET TemaKoyu = @k WHERE KullaniciID = @id"
                 : "UPDATE Musteriler SET TemaKoyu = @k WHERE MusteriID = @id";
-            Veritabani.Calistir(sql, ("@k", Tema.Koyu ? 1 : 0), ("@id", Oturum.Id));
+            try
+            {
+                Yazma.Calistir(sql, ("@k", Tema.Koyu ? 1 : 0), ("@id", Oturum.Id));
+            }
+            catch (InvalidOperationException hata)
+            {
+                MessageBox.Show(this, HataBildirimi.Cevir(hata), "Tema", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void btnCikis_Click(object sender, EventArgs e)

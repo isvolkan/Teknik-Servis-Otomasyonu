@@ -23,6 +23,7 @@ namespace TeknikServis.Ekranlar
             pnlKart2 = new Panel();
             lblCiro = new Label();
             lblCiroBaslik = new Label();
+            lblCiroKargo = new Label();
             pnlSerit2 = new Panel();
             pnlKart3 = new Panel();
             lblSure = new Label();
@@ -128,11 +129,13 @@ namespace TeknikServis.Ekranlar
             //
             pnlKart2.Controls.Add(lblCiro);
             pnlKart2.Controls.Add(lblCiroBaslik);
+            pnlKart2.Controls.Add(lblCiroKargo);
             pnlKart2.Controls.Add(pnlSerit2);
             pnlKart2.Dock = DockStyle.Fill;
             pnlKart2.Margin = new Padding(6);
             pnlKart2.Name = "pnlKart2";
             pnlKart2.Tag = "yuzey";
+            pnlKart2.Resize += pnlKart2_Resize;
             //
             // lblCiro
             //
@@ -152,6 +155,15 @@ namespace TeknikServis.Ekranlar
             lblCiroBaslik.Size = new Size(233, 30);
             lblCiroBaslik.Tag = "soluk";
             lblCiroBaslik.Text = "Bu ay ciro";
+            //
+            // lblCiroKargo
+            //
+            lblCiroKargo.Dock = DockStyle.Bottom;
+            lblCiroKargo.Name = "lblCiroKargo";
+            lblCiroKargo.Padding = new Padding(10, 0, 0, 4);
+            lblCiroKargo.Size = new Size(233, 24);
+            lblCiroKargo.Tag = "soluk";
+            lblCiroKargo.Text = "Kargo: 0 ₺";
             //
             // pnlSerit2
             //
@@ -295,18 +307,19 @@ namespace TeknikServis.Ekranlar
             //
             // dgvTeknisyen
             //
-            dgvTeknisyen.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvTeknisyen.ColumnHeadersHeight = 30;
             dgvTeknisyen.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             dgvTeknisyen.Columns.AddRange(new DataGridViewColumn[] { colTeknisyen, colAcik, colBiten, colOrt });
             dgvTeknisyen.Dock = DockStyle.Fill;
             dgvTeknisyen.Name = "dgvTeknisyen";
             dgvTeknisyen.RowTemplate.Height = 28;
+            dgvTeknisyen.RowTemplate.MinimumHeight = 28;
             dgvTeknisyen.TabStop = false;
             //
             // colTeknisyen
             //
             colTeknisyen.FillWeight = 180F;
+            colTeknisyen.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             colTeknisyen.HeaderText = "Teknisyen";
             colTeknisyen.Name = "colTeknisyen";
             //
@@ -426,7 +439,7 @@ namespace TeknikServis.Ekranlar
             AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             AutoScroll = true;
-            AutoScrollMinSize = new Size(760, 520);
+            AutoScrollMinSize = new Size(720, 520);
             Controls.Add(tlpPano);
             Controls.Add(pnlAlt);
             Controls.Add(tlpKartlar);
@@ -460,6 +473,7 @@ namespace TeknikServis.Ekranlar
         private Panel pnlKart2;
         private Label lblCiro;
         private Label lblCiroBaslik;
+        private Label lblCiroKargo;
         private Panel pnlSerit2;
         private Panel pnlKart3;
         private Label lblSure;

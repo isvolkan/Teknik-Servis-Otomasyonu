@@ -22,7 +22,7 @@ namespace TeknikServis.Formlar
             cmbParca = new ComboBox();
             lblStokBilgi = new Label();
             lblAdet = new Label();
-            nudAdet = new NumericUpDown();
+            nudAdet = new TeknikServis.Siniflar.SayiKutusu();
             btnKaydet = new Button();
             btnIptal = new Button();
             ((System.ComponentModel.ISupportInitialize)nudAdet).BeginInit();
@@ -85,11 +85,12 @@ namespace TeknikServis.Formlar
             // nudAdet
             //
             nudAdet.Location = new Point(30, 198);
-            nudAdet.Maximum = new decimal(new int[] { 20, 0, 0, 0 });
+            nudAdet.Maximum = new decimal(new int[] { 999999, 0, 0, 0 });
             nudAdet.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             nudAdet.Name = "nudAdet";
             nudAdet.Size = new Size(90, 25);
             nudAdet.TabIndex = 1;
+            nudAdet.TamSayi = true;
             nudAdet.Value = new decimal(new int[] { 1, 0, 0, 0 });
             //
             // btnKaydet
@@ -151,7 +152,7 @@ namespace TeknikServis.Formlar
         private ComboBox cmbParca;
         private Label lblStokBilgi;
         private Label lblAdet;
-        private NumericUpDown nudAdet;
+        private TeknikServis.Siniflar.SayiKutusu nudAdet;
         private Button btnKaydet;
         private Button btnIptal;
     }

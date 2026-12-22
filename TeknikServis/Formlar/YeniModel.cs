@@ -73,13 +73,10 @@ namespace TeknikServis.Formlar
         {
             using var pencere = new OpenFileDialog { Filter = FotoKutusu.DosyaSuzgeci };
             if (pencere.ShowDialog(this) != DialogResult.OK) return;
-            using (var deneme = MudurFoto.Oku(pencere.FileName))
+            if (FotoKabul.Hata(pencere.FileName) is { } hata)
             {
-                if (deneme == null)
-                {
-                    lblHata.Text = "Dosya resim olarak açılamadı."; // mevcut seçim ve önizleme bozulmaz
-                    return;
-                }
+                lblHata.Text = hata; // mevcut seçim ve önizleme bozulmaz
+                return;
             }
             fotoYolu = FotoKutusu.Goster(picFoto, pencere.FileName) ? pencere.FileName : null;
             if (fotoYolu != null)
@@ -95,16 +92,21 @@ namespace TeknikServis.Formlar
 
         private void btnKaydet_Click(object sender, EventArgs e)
         {
-            string marka = cmbMarka.Text.Trim(), model = txtModelAdi.Text.Trim();
+            string marka = GirdiDenetimi.Temizle(cmbMarka.Text), model = GirdiDenetimi.Temizle(txtModelAdi.Text);
             if (cmbTur.SelectedItem is not ListeOgesi tur || marka.Length == 0 || model.Length == 0)
             {
                 lblHata.Text = "Tür, marka ve model adı zorunlu.";
                 return;
             }
 
-            if (Veritabani.Deger(
-                    "SELECT ModelID FROM Modeller WHERE TurID = @t AND Marka = @m COLLATE NOCASE AND ModelAdi = @a COLLATE NOCASE",
-                    ("@t", tur.Id), ("@m", marka), ("@a", model)) != null)
+            if ((GirdiDenetimi.UzunlukHatasi("Marka", marka, GirdiDenetimi.AdSiniri)
+                 ?? GirdiDenetimi.UzunlukHatasi("Model adı", model, GirdiDenetimi.AdSiniri)) is { } uzunluk)
+            {
+                lblHata.Text = uzunluk;
+                return;
+            }
+
+            if (GirdiDenetimi.ModelVar(tur.Id, marka, model))
             {
                 lblHata.Text = "Bu model zaten kayıtlı.";
                 return;
@@ -118,19 +120,18 @@ namespace TeknikServis.Formlar
                 if (fotoYolu != null)
                 {
                     dosya = kopya = $"model_{Guid.NewGuid().ToString("N")[..8]}{Path.GetExtension(fotoYolu).ToLowerInvariant()}";
-                    Directory.CreateDirectory(Veritabani.FotoKlasoru);
-                    File.Copy(fotoYolu, Path.Combine(Veritabani.FotoKlasoru, dosya));
+                    FotoKabul.Kopyala(fotoYolu, Path.Combine(Veritabani.FotoKlasoru, dosya));
                 }
 
-                ModelId = Veritabani.Ekle("INSERT INTO Modeller (TurID, Marka, ModelAdi, FotoDosya) VALUES (@t, @m, @a, @f)",
+                ModelId = Yazma.Ekle("INSERT INTO Modeller (TurID, Marka, ModelAdi, FotoDosya) VALUES (@t, @m, @a, @f)",
                     ("@t", tur.Id), ("@m", marka), ("@a", model), ("@f", dosya));
             }
             catch (Exception ex)
             {
                 // Kayıt eklenemediyse kopyalanan dosya da kalmasın
                 if (kopya != null)
-                    try { File.Delete(Path.Combine(Veritabani.FotoKlasoru, kopya)); } catch { /* önemsiz */ }
-                lblHata.Text = "Model kaydedilemedi: " + ex.Message;
+                    try { DosyaIslemleri.Sil(Path.Combine(Veritabani.FotoKlasoru, kopya)); } catch { /* önemsiz */ }
+                lblHata.Text = "Model kaydedilemedi: " + HataBildirimi.Cevir(ex);
                 DialogResult = DialogResult.None;
                 return;
             }

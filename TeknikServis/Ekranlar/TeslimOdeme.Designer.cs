@@ -37,7 +37,32 @@
             rdoKart = new RadioButton();
             btnFis = new Button();
             btnTeslim = new Button();
+            chkKargoyaVerilen = new CheckBox();
+            rdoHavale = new RadioButton();
+            lblTeslimSekli = new Label();
+            pnlTeslimSekli = new Panel();
+            rdoTeslimElden = new RadioButton();
+            rdoTeslimKargo = new RadioButton();
+            pnlKargo = new Panel();
+            lblKargoFirma = new Label();
+            cmbKargoFirma = new ComboBox();
+            lblKargoUcret = new Label();
+            nudKargoUcret = new TeknikServis.Siniflar.SayiKutusu();
+            lblTarife = new Label();
+            lblAdres = new Label();
+            txtAdres = new TextBox();
+            chkAdresKaydet = new CheckBox();
+            lblAsama = new Label();
+            btnKargoHazirla = new Button();
+            btnOdemeAlindi = new Button();
+            txtTakipNo = new TextBox();
+            btnKargoyaVer = new Button();
+            btnTakipDuzelt = new Button();
+            btnGeriDondu = new Button();
             pnlDetay.SuspendLayout();
+            pnlTeslimSekli.SuspendLayout();
+            pnlKargo.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)nudKargoUcret).BeginInit();
             ((System.ComponentModel.ISupportInitialize)dgvHazir).BeginInit();
             ((System.ComponentModel.ISupportInitialize)dgvKalemler).BeginInit();
             SuspendLayout();
@@ -112,12 +137,24 @@
             pnlDetay.Controls.Add(rdoKart);
             pnlDetay.Controls.Add(btnFis);
             pnlDetay.Controls.Add(btnTeslim);
+            pnlDetay.Controls.Add(rdoHavale);
+            pnlDetay.Controls.Add(lblTeslimSekli);
+            pnlDetay.Controls.Add(pnlTeslimSekli);
+            pnlDetay.Controls.Add(pnlKargo);
+            pnlDetay.Controls.Add(lblAsama);
+            pnlDetay.Controls.Add(btnKargoHazirla);
+            pnlDetay.Controls.Add(btnOdemeAlindi);
+            pnlDetay.Controls.Add(txtTakipNo);
+            pnlDetay.Controls.Add(btnKargoyaVer);
+            pnlDetay.Controls.Add(btnTakipDuzelt);
+            pnlDetay.Controls.Add(btnGeriDondu);
             pnlDetay.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
             pnlDetay.Location = new Point(466, 42);
             pnlDetay.Name = "pnlDetay";
             pnlDetay.Size = new Size(554, 638);
             pnlDetay.AutoScroll = true;
             pnlDetay.Tag = "yuzey";
+            pnlDetay.Resize += pnlDetay_Resize;
             //
             // lblBaslik
             //
@@ -153,13 +190,15 @@
             dgvKalemler.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             dgvKalemler.Columns.AddRange(new DataGridViewColumn[] { colKalem, colAdet, colTutar });
             dgvKalemler.RowTemplate.Height = 30;
+            dgvKalemler.RowTemplate.MinimumHeight = 30;
+            dgvKalemler.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
             dgvKalemler.ReadOnly = true;
             dgvKalemler.RowHeadersVisible = false;
             dgvKalemler.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvKalemler.MultiSelect = false;
             dgvKalemler.Location = new Point(16, 168);
             dgvKalemler.Name = "dgvKalemler";
-            dgvKalemler.Size = new Size(522, 190);
+            dgvKalemler.Size = new Size(522, 94);
             dgvKalemler.TabIndex = 1;
             //
             // colKalem
@@ -167,6 +206,7 @@
             colKalem.HeaderText = "Kalem";
             colKalem.Name = "colKalem";
             colKalem.FillWeight = 220F;
+            colKalem.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             colKalem.ReadOnly = true;
             //
             // colAdet
@@ -186,7 +226,7 @@
             //
             // lblTutarBaslik
             //
-            lblTutarBaslik.Location = new Point(16, 369);
+            lblTutarBaslik.Location = new Point(16, 264);
             lblTutarBaslik.Name = "lblTutarBaslik";
             lblTutarBaslik.AutoSize = true;
             lblTutarBaslik.Tag = "soluk";
@@ -194,7 +234,7 @@
             //
             // lblTutar
             //
-            lblTutar.Location = new Point(12, 392);
+            lblTutar.Location = new Point(12, 284);
             lblTutar.Name = "lblTutar";
             lblTutar.AutoSize = true;
             lblTutar.Font = new Font("Segoe UI Semibold", 24F, FontStyle.Bold);
@@ -204,16 +244,16 @@
             // lblNot
             //
             lblNot.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            lblNot.Location = new Point(200, 372);
+            lblNot.Location = new Point(200, 266);
             lblNot.Name = "lblNot";
-            lblNot.Size = new Size(338, 70);
+            lblNot.Size = new Size(338, 60);
             lblNot.TextAlign = ContentAlignment.MiddleRight;
             lblNot.Tag = "soluk";
             lblNot.Text = "";
             //
             // lblOdeme
             //
-            lblOdeme.Location = new Point(16, 451);
+            lblOdeme.Location = new Point(16, 520);
             lblOdeme.Name = "lblOdeme";
             lblOdeme.AutoSize = true;
             lblOdeme.Tag = "soluk";
@@ -221,7 +261,7 @@
             //
             // rdoNakit
             //
-            rdoNakit.Location = new Point(16, 476);
+            rdoNakit.Location = new Point(110, 518);
             rdoNakit.Name = "rdoNakit";
             rdoNakit.AutoSize = true;
             rdoNakit.Checked = true;
@@ -231,7 +271,7 @@
             //
             // rdoKart
             //
-            rdoKart.Location = new Point(100, 476);
+            rdoKart.Location = new Point(186, 518);
             rdoKart.Name = "rdoKart";
             rdoKart.AutoSize = true;
             rdoKart.TabIndex = 3;
@@ -239,22 +279,239 @@
             //
             // btnFis
             //
-            btnFis.Location = new Point(140, 520);
+            btnFis.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnFis.Location = new Point(434, 330);
             btnFis.Name = "btnFis";
-            btnFis.Size = new Size(160, 32);
+            btnFis.Size = new Size(104, 30);
             btnFis.TabIndex = 4;
             btnFis.Text = "Teslim fişi";
             btnFis.Click += btnFis_Click;
             //
             // btnTeslim
             //
-            btnTeslim.Location = new Point(310, 520);
+            btnTeslim.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnTeslim.Location = new Point(310, 588);
             btnTeslim.Name = "btnTeslim";
             btnTeslim.Size = new Size(228, 32);
             btnTeslim.TabIndex = 5;
             btnTeslim.Tag = "vurgu";
             btnTeslim.Text = "Teslim et ve ödemeyi al";
             btnTeslim.Click += btnTeslim_Click;
+            //
+            // chkKargoyaVerilen
+            //
+            chkKargoyaVerilen.AutoSize = true;
+            chkKargoyaVerilen.Location = new Point(270, 16);
+            chkKargoyaVerilen.Name = "chkKargoyaVerilen";
+            chkKargoyaVerilen.TabIndex = 6;
+            chkKargoyaVerilen.Text = "Kargoya verilenler";
+            chkKargoyaVerilen.CheckedChanged += chkKargoyaVerilen_CheckedChanged;
+            //
+            // rdoHavale
+            //
+            rdoHavale.AutoSize = true;
+            rdoHavale.Location = new Point(258, 518);
+            rdoHavale.Name = "rdoHavale";
+            rdoHavale.TabIndex = 14;
+            rdoHavale.Text = "Havale / EFT";
+            //
+            // lblTeslimSekli
+            //
+            lblTeslimSekli.AutoSize = true;
+            lblTeslimSekli.Location = new Point(16, 338);
+            lblTeslimSekli.Name = "lblTeslimSekli";
+            lblTeslimSekli.Tag = "soluk";
+            lblTeslimSekli.Text = "Teslim şekli";
+            //
+            // pnlTeslimSekli
+            //
+            pnlTeslimSekli.Controls.Add(rdoTeslimElden);
+            pnlTeslimSekli.Controls.Add(rdoTeslimKargo);
+            pnlTeslimSekli.Location = new Point(120, 333);
+            pnlTeslimSekli.Name = "pnlTeslimSekli";
+            pnlTeslimSekli.Size = new Size(156, 28);
+            pnlTeslimSekli.TabIndex = 7;
+            pnlTeslimSekli.Tag = "yuzey";
+            //
+            // rdoTeslimElden
+            //
+            rdoTeslimElden.AutoSize = true;
+            rdoTeslimElden.Checked = true;
+            rdoTeslimElden.Location = new Point(0, 2);
+            rdoTeslimElden.Name = "rdoTeslimElden";
+            rdoTeslimElden.TabIndex = 0;
+            rdoTeslimElden.TabStop = true;
+            rdoTeslimElden.Text = "Elden";
+            rdoTeslimElden.CheckedChanged += rdoTeslimSekli_CheckedChanged;
+            //
+            // rdoTeslimKargo
+            //
+            rdoTeslimKargo.AutoSize = true;
+            rdoTeslimKargo.Location = new Point(84, 2);
+            rdoTeslimKargo.Name = "rdoTeslimKargo";
+            rdoTeslimKargo.TabIndex = 1;
+            rdoTeslimKargo.Text = "Kargo";
+            rdoTeslimKargo.CheckedChanged += rdoTeslimSekli_CheckedChanged;
+            //
+            // pnlKargo
+            //
+            pnlKargo.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            pnlKargo.Controls.Add(lblKargoFirma);
+            pnlKargo.Controls.Add(cmbKargoFirma);
+            pnlKargo.Controls.Add(lblKargoUcret);
+            pnlKargo.Controls.Add(nudKargoUcret);
+            pnlKargo.Controls.Add(lblTarife);
+            pnlKargo.Controls.Add(lblAdres);
+            pnlKargo.Controls.Add(txtAdres);
+            pnlKargo.Controls.Add(chkAdresKaydet);
+            pnlKargo.Location = new Point(16, 366);
+            pnlKargo.Name = "pnlKargo";
+            pnlKargo.Size = new Size(522, 146);
+            pnlKargo.TabIndex = 8;
+            pnlKargo.Tag = "yuzey";
+            //
+            // lblKargoFirma
+            //
+            lblKargoFirma.AutoSize = true;
+            lblKargoFirma.Location = new Point(0, 0);
+            lblKargoFirma.Name = "lblKargoFirma";
+            lblKargoFirma.Tag = "soluk";
+            lblKargoFirma.Text = "Kargo firması";
+            //
+            // cmbKargoFirma
+            //
+            cmbKargoFirma.DropDownStyle = ComboBoxStyle.DropDownList;
+            cmbKargoFirma.Location = new Point(0, 20);
+            cmbKargoFirma.Name = "cmbKargoFirma";
+            cmbKargoFirma.Size = new Size(200, 25);
+            cmbKargoFirma.TabIndex = 0;
+            cmbKargoFirma.SelectedIndexChanged += cmbKargoFirma_SelectedIndexChanged;
+            //
+            // lblKargoUcret
+            //
+            lblKargoUcret.AutoSize = true;
+            lblKargoUcret.Location = new Point(214, 0);
+            lblKargoUcret.Name = "lblKargoUcret";
+            lblKargoUcret.Tag = "soluk";
+            lblKargoUcret.Text = "Kargo ücreti (₺)";
+            //
+            // nudKargoUcret
+            //
+            nudKargoUcret.Location = new Point(214, 20);
+            nudKargoUcret.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
+            nudKargoUcret.Name = "nudKargoUcret";
+            nudKargoUcret.Size = new Size(110, 25);
+            nudKargoUcret.TabIndex = 1;
+            nudKargoUcret.ThousandsSeparator = true;
+            nudKargoUcret.ValueChanged += nudKargoUcret_ValueChanged;
+            //
+            // lblTarife
+            //
+            lblTarife.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            lblTarife.Location = new Point(176, 50);
+            lblTarife.Name = "lblTarife";
+            lblTarife.Size = new Size(346, 20);
+            lblTarife.Tag = "soluk";
+            lblTarife.Text = "";
+            lblTarife.TextAlign = ContentAlignment.TopRight;
+            //
+            // lblAdres
+            //
+            lblAdres.AutoSize = true;
+            lblAdres.Location = new Point(0, 50);
+            lblAdres.Name = "lblAdres";
+            lblAdres.Tag = "soluk";
+            lblAdres.Text = "Gönderim adresi (zorunlu)";
+            //
+            // txtAdres
+            //
+            txtAdres.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtAdres.Location = new Point(0, 70);
+            txtAdres.MaxLength = 300;
+            txtAdres.Multiline = true;
+            txtAdres.Name = "txtAdres";
+            txtAdres.ScrollBars = ScrollBars.Vertical;
+            txtAdres.Size = new Size(522, 44);
+            txtAdres.TabIndex = 2;
+            txtAdres.TextChanged += txtAdres_TextChanged;
+            //
+            // chkAdresKaydet
+            //
+            chkAdresKaydet.AutoSize = true;
+            chkAdresKaydet.Checked = true;
+            chkAdresKaydet.CheckState = CheckState.Checked;
+            chkAdresKaydet.Location = new Point(0, 120);
+            chkAdresKaydet.Name = "chkAdresKaydet";
+            chkAdresKaydet.TabIndex = 3;
+            chkAdresKaydet.Text = "Müşteride adres yok: bu adres ona da kaydedilsin";
+            //
+            // lblAsama
+            //
+            lblAsama.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            lblAsama.Font = new Font("Segoe UI Semibold", 10F, FontStyle.Bold);
+            lblAsama.Location = new Point(16, 546);
+            lblAsama.Name = "lblAsama";
+            lblAsama.Size = new Size(522, 40);
+            lblAsama.Text = "";
+            //
+            // btnKargoHazirla
+            //
+            btnKargoHazirla.Location = new Point(16, 588);
+            btnKargoHazirla.Name = "btnKargoHazirla";
+            btnKargoHazirla.Size = new Size(230, 32);
+            btnKargoHazirla.TabIndex = 15;
+            btnKargoHazirla.Text = "1 · Müşteriye toplamı bildir";
+            btnKargoHazirla.Click += btnKargoHazirla_Click;
+            //
+            // btnOdemeAlindi
+            //
+            btnOdemeAlindi.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            btnOdemeAlindi.Location = new Point(254, 588);
+            btnOdemeAlindi.Name = "btnOdemeAlindi";
+            btnOdemeAlindi.Size = new Size(284, 32);
+            btnOdemeAlindi.TabIndex = 16;
+            btnOdemeAlindi.Tag = "vurgu";
+            btnOdemeAlindi.Text = "2 · Ödeme alındı";
+            btnOdemeAlindi.Click += btnOdemeAlindi_Click;
+            //
+            // txtTakipNo
+            //
+            txtTakipNo.CharacterCasing = CharacterCasing.Upper;
+            txtTakipNo.Location = new Point(16, 592);
+            txtTakipNo.MaxLength = 20;
+            txtTakipNo.Name = "txtTakipNo";
+            txtTakipNo.PlaceholderText = "Kargo takip no";
+            txtTakipNo.Size = new Size(120, 25);
+            txtTakipNo.TabIndex = 17;
+            //
+            // btnKargoyaVer
+            //
+            btnKargoyaVer.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            btnKargoyaVer.Location = new Point(144, 588);
+            btnKargoyaVer.Name = "btnKargoyaVer";
+            btnKargoyaVer.Size = new Size(394, 32);
+            btnKargoyaVer.TabIndex = 18;
+            btnKargoyaVer.Tag = "vurgu";
+            btnKargoyaVer.Text = "3 · Kargoya verildi, teslim et";
+            btnKargoyaVer.Click += btnKargoyaVer_Click;
+            //
+            // btnTakipDuzelt
+            //
+            btnTakipDuzelt.Location = new Point(144, 588);
+            btnTakipDuzelt.Name = "btnTakipDuzelt";
+            btnTakipDuzelt.Size = new Size(112, 32);
+            btnTakipDuzelt.TabIndex = 19;
+            btnTakipDuzelt.Text = "Takip no düzelt";
+            btnTakipDuzelt.Click += btnTakipDuzelt_Click;
+            //
+            // btnGeriDondu
+            //
+            btnGeriDondu.Location = new Point(264, 588);
+            btnGeriDondu.Name = "btnGeriDondu";
+            btnGeriDondu.Size = new Size(138, 32);
+            btnGeriDondu.TabIndex = 20;
+            btnGeriDondu.Text = "Kargo geri döndü…";
+            btnGeriDondu.Click += btnGeriDondu_Click;
             //
             // TeslimOdeme
             //
@@ -264,11 +521,18 @@
             Controls.Add(lblListe);
             Controls.Add(dgvHazir);
             Controls.Add(pnlDetay);
+            Controls.Add(chkKargoyaVerilen);
             Font = new Font("Segoe UI", 10F);
             Name = "TeslimOdeme";
             Load += TeslimOdeme_Load;
+            Resize += TeslimOdeme_Resize;
             ((System.ComponentModel.ISupportInitialize)dgvHazir).EndInit();
             ((System.ComponentModel.ISupportInitialize)dgvKalemler).EndInit();
+            ((System.ComponentModel.ISupportInitialize)nudKargoUcret).EndInit();
+            pnlTeslimSekli.ResumeLayout(false);
+            pnlTeslimSekli.PerformLayout();
+            pnlKargo.ResumeLayout(false);
+            pnlKargo.PerformLayout();
             pnlDetay.ResumeLayout(false);
             pnlDetay.PerformLayout();
             ResumeLayout(false);
@@ -299,5 +563,27 @@
         private RadioButton rdoKart;
         private Button btnFis;
         private Button btnTeslim;
+        private CheckBox chkKargoyaVerilen;
+        private RadioButton rdoHavale;
+        private Label lblTeslimSekli;
+        private Panel pnlTeslimSekli;
+        private RadioButton rdoTeslimElden;
+        private RadioButton rdoTeslimKargo;
+        private Panel pnlKargo;
+        private Label lblKargoFirma;
+        private ComboBox cmbKargoFirma;
+        private Label lblKargoUcret;
+        private TeknikServis.Siniflar.SayiKutusu nudKargoUcret;
+        private Label lblTarife;
+        private Label lblAdres;
+        private TextBox txtAdres;
+        private CheckBox chkAdresKaydet;
+        private Label lblAsama;
+        private Button btnKargoHazirla;
+        private Button btnOdemeAlindi;
+        private TextBox txtTakipNo;
+        private Button btnKargoyaVer;
+        private Button btnTakipDuzelt;
+        private Button btnGeriDondu;
     }
 }

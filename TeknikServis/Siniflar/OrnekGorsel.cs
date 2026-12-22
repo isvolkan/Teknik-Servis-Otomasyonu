@@ -8,8 +8,8 @@ namespace TeknikServis.Siniflar
     public static class OrnekGorsel
     {
         /// <summary>Model görseli: tür silueti + marka/model yazısı.</summary>
-        public static void Model(string dosya, string tur, string marka, string ad) =>
-            Ciz(dosya, 640, 420, g =>
+        public static void Model(string yol, string tur, string marka, string ad) =>
+            Ciz(yol, 640, 420, g =>
             {
                 Zemin(g, 640, 420, tur);
                 Siluet(g, tur, new RectangleF(170, 35, 300, 260));
@@ -18,8 +18,8 @@ namespace TeknikServis.Siniflar
             });
 
         /// <summary>Parça görseli: tür silueti ve sağ altta dişli rozeti.</summary>
-        public static void Parca(string dosya, string tur) =>
-            Ciz(dosya, 240, 180, g =>
+        public static void Parca(string yol, string tur) =>
+            Ciz(yol, 240, 180, g =>
             {
                 Zemin(g, 240, 180, tur);
                 Siluet(g, tur, new RectangleF(50, 20, 140, 140));
@@ -33,8 +33,8 @@ namespace TeknikServis.Siniflar
             });
 
         /// <summary>Renkli zeminde baş harfler.</summary>
-        public static void Avatar(string dosya, string adSoyad, string renk) =>
-            Ciz(dosya, 256, 256, g =>
+        public static void Avatar(string yol, string adSoyad, string renk) =>
+            Ciz(yol, 256, 256, g =>
             {
                 var alan = new Rectangle(0, 0, 256, 256);
                 var ana = Tema.Renk(renk);
@@ -43,7 +43,7 @@ namespace TeknikServis.Siniflar
                 Yazi(g, Yardimci.BasHarfler(adSoyad), 72F, FontStyle.Bold, alan);
             });
 
-        private static void Ciz(string dosya, int genislik, int yukseklik, Action<Graphics> cizim)
+        private static void Ciz(string yol, int genislik, int yukseklik, Action<Graphics> cizim)
         {
             using var resim = new Bitmap(genislik, yukseklik);
             using (var g = Graphics.FromImage(resim))
@@ -52,8 +52,7 @@ namespace TeknikServis.Siniflar
                 g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                 cizim(g);
             }
-            Directory.CreateDirectory(Veritabani.FotoKlasoru);
-            resim.Save(Path.Combine(Veritabani.FotoKlasoru, dosya), ImageFormat.Png);
+            resim.Save(yol, ImageFormat.Png);
         }
 
         private static void Zemin(Graphics g, int genislik, int yukseklik, string tur)

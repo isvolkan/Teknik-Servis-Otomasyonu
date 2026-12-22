@@ -18,6 +18,7 @@ namespace TeknikServis.Ekranlar
             pnlUst = new Panel();
             lblOzet = new Label();
             btnDetay = new Button();
+            btnTedarikYok = new Button();
             btnSiparisEt = new Button();
             btnParcaVer = new Button();
             pnlTablo = new Panel();
@@ -34,6 +35,7 @@ namespace TeknikServis.Ekranlar
             //
             pnlUst.Controls.Add(btnParcaVer);
             pnlUst.Controls.Add(btnSiparisEt);
+            pnlUst.Controls.Add(btnTedarikYok);
             pnlUst.Controls.Add(btnDetay);
             pnlUst.Controls.Add(lblOzet);
             pnlUst.Dock = DockStyle.Top;
@@ -83,6 +85,17 @@ namespace TeknikServis.Ekranlar
             btnParcaVer.Text = "Parçayı ver";
             btnParcaVer.Click += btnParcaVer_Click;
             //
+            // btnTedarikYok
+            //
+            btnTedarikYok.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnTedarikYok.Cursor = Cursors.Hand;
+            btnTedarikYok.Location = new Point(470, 14);
+            btnTedarikYok.Name = "btnTedarikYok";
+            btnTedarikYok.Size = new Size(144, 32);
+            btnTedarikYok.TabIndex = 4;
+            btnTedarikYok.Text = "Tedarik edilemiyor";
+            btnTedarikYok.Click += btnTedarikYok_Click;
+            //
             // pnlTablo
             //
             pnlTablo.Controls.Add(dgvTalepler);
@@ -120,7 +133,7 @@ namespace TeknikServis.Ekranlar
             lblBilgi.Location = new Point(16, 10);
             lblBilgi.Name = "lblBilgi";
             lblBilgi.Tag = "soluk";
-            lblBilgi.Text = "Seçili talep için stok yeterliyse 'Parçayı ver', değilse 'Sipariş et' kullanın.";
+            lblBilgi.Text = "Seçili talep için stok yeterliyse 'Parçayı ver', değilse 'Sipariş et' kullanın. Çift tık: Servis Detayı.";
             //
             // ParcaTalepleri
             //
@@ -147,6 +160,7 @@ namespace TeknikServis.Ekranlar
         private Panel pnlUst;
         private Label lblOzet;
         private Button btnDetay;
+        private Button btnTedarikYok;
         private Button btnSiparisEt;
         private Button btnParcaVer;
         private Panel pnlTablo;

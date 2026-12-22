@@ -1,5 +1,5 @@
 // Giriş ekranı kayma sahnesi: panelin ve kart bloğunun resmi tek bir kaplamada, aynı sürede/eğride kayar;
-// bitince gerçek kontroller gösterilir. (teknik-servis-prototip\sonuc\KaymaPaneli.cs, yöntem (c); RAPOR.md)
+// bitince gerçek kontroller gösterilir.
 // Tek kaplama + çift tamponlu çizim: blok ve panel aynı karede çizilir, titreme olmaz.
 using System.Diagnostics;
 using System.Drawing.Imaging;

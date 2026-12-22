@@ -7,11 +7,15 @@ namespace TeknikServis.Ekranlar
     /// <summary>Gösterge paneli (Müdür): özet kartlar, 6 aylık ciro, teknisyen ve marka tabloları.</summary>
     public partial class GostergePaneli : UserControl
     {
-        private static readonly CultureInfo Turkce = new CultureInfo("tr-TR");
+        private static readonly CultureInfo Turkce = Yardimci.Turkce;
+
+        private readonly ToolTip ipucu = new();
+        private decimal ciro, kargoCirosu;
 
         public GostergePaneli()
         {
             InitializeComponent();
+            Disposed += (_, _) => ipucu.Dispose();
         }
 
         private void GostergePaneli_Load(object sender, EventArgs e)
@@ -20,7 +24,10 @@ namespace TeknikServis.Ekranlar
             var ayBasi = new DateTime(bugun.Year, bugun.Month, 1);
 
             lblKayit.Text = RaporSorgulari.KayitSayisi(ayBasi, ayBasi.AddMonths(1)).ToString();
-            lblCiro.Text = Yardimci.Para(RaporSorgulari.Ciro(ayBasi, ayBasi.AddMonths(1)));
+            ciro = RaporSorgulari.Ciro(ayBasi, ayBasi.AddMonths(1));
+            // Ciro kargo ücretlerini de içerir; kargo payı ayrı satırda (Raporlar'daki Servis / Kargo ayrımıyla aynı kaynak)
+            kargoCirosu = RaporSorgulari.KargoCirosu(ayBasi, ayBasi.AddMonths(1));
+            CiroYaz();
             double? gun = RaporSorgulari.OrtalamaTamirGunu();
             lblSure.Text = gun.HasValue ? gun.Value.ToString("0.#", Turkce) + " gün" : "—";
             lblHazir.Text = RaporSorgulari.TeslimeHazirSayisi().ToString();
@@ -30,6 +37,8 @@ namespace TeknikServis.Ekranlar
             foreach (DataRow r in RaporSorgulari.TeknisyenOzeti(ayBasi).Rows)
                 dgvTeknisyen.Rows.Add(r["Teknisyen"], r["Acik"], r["Biten"],
                     r["OrtGun"] == DBNull.Value ? "—" : Convert.ToDouble(r["OrtGun"]).ToString("0.#", Turkce));
+            Yardimci.SutunlariYerlestir(dgvTeknisyen);
+            dgvTeknisyen.SizeChanged += (_, _) => Yardimci.SutunlariYerlestir(dgvTeknisyen);
 
             TabloHazirla(dgvMarka);
             foreach (var (marka, kayit, pay) in RaporSorgulari.MarkaOzeti(5))
@@ -43,6 +52,15 @@ namespace TeknikServis.Ekranlar
 
             // Tema ekran eklendikten sonra uygulanır; seçim vurgusu ondan sonra temizlenir
             BeginInvoke(() => { dgvTeknisyen.ClearSelection(); dgvMarka.ClearSelection(); });
+        }
+
+        private void pnlKart2_Resize(object sender, EventArgs e) => CiroYaz();
+
+        private void CiroYaz()
+        {
+            int en = pnlKart2.ClientSize.Width;
+            TutarYazisi.Sigdir(lblCiro, en - lblCiro.Padding.Horizontal, 22F, 12F, "", ciro, ipucu);
+            TutarYazisi.Sigdir(lblCiroKargo, en - lblCiroKargo.Padding.Horizontal, 10F, 9F, "Kargo: ", kargoCirosu, ipucu);
         }
 
         private static void TabloHazirla(DataGridView tablo)
@@ -63,7 +81,7 @@ namespace TeknikServis.Ekranlar
         {
             var buAy = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
             ExcelAktar.Kaydet(this, RaporSorgulari.AylikKayitCiro(buAy.AddMonths(-5), DateTime.Today),
-                              $"son-6-ay-ozet_{DateTime.Today:yyyyMMdd}");
+                              FormattableString.Invariant($"son-6-ay-ozet_{DateTime.Today:yyyyMMdd}"));
         }
     }
 }

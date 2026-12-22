@@ -2,7 +2,7 @@ using TeknikServis.Siniflar;
 
 namespace TeknikServis.Formlar.Giris
 {
-    /// <summary>Personel girişi paneli (eski PersonelGiris formunun UserControl karşılığı). Sözleşme: docs/ai/giris-sozlesmesi.md §1.</summary>
+    /// <summary>Personel girişi paneli (eski PersonelGiris formunun UserControl karşılığı).</summary>
     public partial class PersonelGirisPaneli : UserControl, IGirisPaneli
     {
         public event EventHandler<GirisSonucuEventArgs> GirisBasarili;
@@ -32,14 +32,16 @@ namespace TeknikServis.Formlar.Giris
 
         private void btnGiris_Click(object sender, EventArgs e)
         {
-            if (Dogrula(txtKullaniciAdi.Text, txtSifre.Text))
+            bool bos = string.IsNullOrWhiteSpace(txtKullaniciAdi.Text) || txtSifre.Text.Length == 0;
+            if (!bos && Dogrula(txtKullaniciAdi.Text, txtSifre.Text))
             {
                 GirisBasarili?.Invoke(this, new GirisSonucuEventArgs(GirisTuru.Personel));
                 return;
             }
+            lblHata.Text = bos ? "Alanları doldurun." : "Kullanıcı adı veya şifre hatalı";
             lblHata.Visible = true;
             txtSifre.Clear();
-            txtSifre.Focus();
+            (bos && string.IsNullOrWhiteSpace(txtKullaniciAdi.Text) ? txtKullaniciAdi : txtSifre).Focus();
         }
 
         private void btnIptal_Click(object sender, EventArgs e)
@@ -52,7 +54,7 @@ namespace TeknikServis.Formlar.Giris
         {
             var tablo = Veritabani.Tablo(
                 "SELECT KullaniciID, AdSoyad, SifreHash, Rol, TemaKoyu FROM Kullanicilar " +
-                "WHERE KullaniciAdi = @ka AND AktifMi = 1", ("@ka", (kullaniciAdi ?? "").Trim()));
+                "WHERE KullaniciAdi = @ka AND AktifMi = 1", ("@ka", GirdiDenetimi.KayitliKullaniciAdi("Kullanicilar", kullaniciAdi)));
             if (tablo.Rows.Count == 0) return false;
 
             var satir = tablo.Rows[0];

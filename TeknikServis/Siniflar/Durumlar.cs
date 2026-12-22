@@ -1,6 +1,6 @@
 namespace TeknikServis.Siniflar
 {
-    /// <summary>Servis kaydının alabileceği 9 durum (PROJE-PLANI.md "Servis akışı").</summary>
+    /// <summary>Servis kaydının alabileceği 9 durum.</summary>
     public static class Durumlar
     {
         public const string KabulEdildi = "Kabul edildi";
@@ -18,5 +18,10 @@ namespace TeknikServis.Siniflar
             KabulEdildi, OnKontrol, TeklifBekliyor, Tamirde, ParcaBekliyor,
             SonKontrol, TeslimeHazir, TeslimEdildi, IadeEdildi
         };
+
+        public const string IadeEki = " · iade";
+
+        /// <summary>Ekranda görünen durum: onarılmadan dönecek kayıtta "Teslime hazır · iade". Kayıttaki değer değişmez.</summary>
+        public static string Metin(string durum, bool iadeMi) => durum + (iadeMi && durum != IadeEdildi ? IadeEki : "");
     }
 }

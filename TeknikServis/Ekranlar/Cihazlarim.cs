@@ -28,10 +28,19 @@ namespace TeknikServis.Ekranlar
             dgvGecmis.AutoGenerateColumns = false;
 
             dgvGecmis.Columns.Add(new DataGridViewTextBoxColumn { Name = "FisNo", HeaderText = "Fiş no", Width = 128 });
-            dgvGecmis.Columns.Add(new DataGridViewTextBoxColumn { Name = "Cihaz", HeaderText = "Cihaz", Width = 190 });
-            dgvGecmis.Columns.Add(new DataGridViewTextBoxColumn { Name = "Ariza", HeaderText = "Arıza", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+            dgvGecmis.Columns.Add(new DataGridViewTextBoxColumn { Name = "Cihaz", HeaderText = "Cihaz", Width = 150 });
+            dgvGecmis.Columns.Add(new DataGridViewTextBoxColumn { Name = "Ariza", HeaderText = "Arıza", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, FillWeight = 30, MinimumWidth = 70 });
             dgvGecmis.Columns.Add(new DataGridViewTextBoxColumn { Name = "Teslim", HeaderText = "Teslim tarihi", Width = 108 });
             dgvGecmis.Columns.Add(new DataGridViewTextBoxColumn { Name = "Durum", HeaderText = "Durum", Width = 126 });
+            var colDonus = new DataGridViewTextBoxColumn { Name = "Donus", HeaderText = "Dönüş", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 100 };
+            colDonus.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            dgvGecmis.Columns.Add(colDonus);
+            // Dar pencerede arıza sütunu gizlenir; dönüş metni kesilmez, satıra sarılır (satır en az şablon yüksekliğinde kalır)
+            dgvGecmis.RowTemplate.MinimumHeight = dgvGecmis.RowTemplate.Height;
+            dgvGecmis.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
+            dgvGecmis.Resize -= DarTablo;
+            dgvGecmis.Resize += DarTablo;
+            DarTablo(dgvGecmis, EventArgs.Empty);
 
             var colUcret = new DataGridViewTextBoxColumn { Name = "Ucret", HeaderText = "Ücret", Width = 96 };
             colUcret.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
@@ -46,7 +55,7 @@ namespace TeknikServis.Ekranlar
             dgvGecmis.Rows.Clear();
 
             DataTable dt = Veritabani.Tablo(
-                "SELECT s.ServisID, s.FisNo, s.Durum, s.ArizaTanimi, s.TeslimTarihi, s.Ucret, " +
+                "SELECT s.ServisID, s.FisNo, s.Durum, s.ArizaTanimi, s.TeslimTarihi, s.Ucret, s.IadeMi, s.GarantiDurumu, s.GarantiSebebi, " +
                 "       m.Marka || ' ' || m.ModelAdi AS Cihaz, m.FotoDosya " +
                 "FROM ServisKayitlari s " +
                 "JOIN Cihazlar c ON c.CihazID = s.CihazID " +
@@ -78,6 +87,7 @@ namespace TeknikServis.Ekranlar
                         ariza,
                         TarihMetni(r["TeslimTarihi"]),
                         durum,
+                        DonusHucresi(servisId),
                         Yardimci.Para(ucret)
                     );
                     dgvGecmis.Rows[idx].Tag = servisId;
@@ -85,7 +95,8 @@ namespace TeknikServis.Ekranlar
                 else
                 {
                     aktifSayi++;
-                    var kart = CihazKartiOlustur(servisId, fisNo, cihaz, durum, foto);
+                    var kart = CihazKartiOlustur(servisId, fisNo, cihaz, durum, Convert.ToInt64(r["IadeMi"]) == 1, foto,
+                                                 GarantiSatiri(servisId, r, durum));
                     flpCihazlar.Controls.Add(kart);
                     Tema.Uygula(kart);
                 }
@@ -114,14 +125,14 @@ namespace TeknikServis.Ekranlar
                            (okunmamis > 0 ? $" · {okunmamis} okunmamış bildirim" : "");
         }
 
-        private Panel CihazKartiOlustur(int servisId, string fisNo, string cihazAdi, string durum, string fotoDosya)
+        private Panel CihazKartiOlustur(int servisId, string fisNo, string cihazAdi, string durum, bool iadeMi, string fotoDosya, string garanti)
         {
             bool teklifBekliyor = durum == Durumlar.TeklifBekliyor;
             int adim = AdimNumarasi(durum);
 
             var kart = new Panel
             {
-                Size = new Size(298, 294),
+                Size = new Size(298, 312),
                 Margin = new Padding(0, 0, 14, 14),
                 Tag = "yuzey",
                 BorderStyle = BorderStyle.FixedSingle
@@ -175,7 +186,7 @@ namespace TeknikServis.Ekranlar
                 BackColor = dz,
                 ForeColor = dy,
                 Tag = "sabit",
-                Text = durum
+                Text = Durumlar.Metin(durum, iadeMi)
             };
 
             // 8 adımlık ilerleme çubuğu
@@ -206,12 +217,22 @@ namespace TeknikServis.Ekranlar
                 AutoSize = true,
                 Tag = "soluk",
                 Font = new Font("Segoe UI", 8.5F),
-                Text = $"Adım {adim} / 8"
+                Text = $"Adım {adim} / 8" + KargoAsamaEki(servisId)
+            };
+
+            var lblGaranti = new Label
+            {
+                Location = new Point(12, 238),
+                Size = new Size(272, 18),
+                Tag = "soluk",
+                Font = new Font("Segoe UI", 8.5F),
+                AutoEllipsis = true,
+                Text = garanti ?? ""
             };
 
             var btn = new Button
             {
-                Location = new Point(12, 244),
+                Location = new Point(12, 262),
                 Size = new Size(272, 34),
                 Cursor = Cursors.Hand,
                 Tag = teklifBekliyor ? "vurgu" : "",
@@ -220,9 +241,43 @@ namespace TeknikServis.Ekranlar
             };
             btn.Click += (s, ev) => Gezinti.ServisDetayiAc(servisId);
 
-            kart.Controls.AddRange(new Control[] { btn, lblAdim, pnlIlerleme, lblDurum, lblFis, lblModel, pic, serit });
+            kart.Controls.AddRange(new Control[] { btn, lblGaranti, lblAdim, pnlIlerleme, lblDurum, lblFis, lblModel, pic, serit });
             return kart;
         }
+
+        // Kapsamdaki işte (ek iş yoksa) Teklif adımı yoktur; öteki durumlarda müşteriye görünen garanti metni
+        private static string GarantiSatiri(int servisId, DataRow r, string durum)
+        {
+            string garantiDurumu = r["GarantiDurumu"] as string;
+            decimal ekIs = GarantiIslemleri.EkIsTutari(servisId);
+            return garantiDurumu == GarantiDurumu.Kapsamda && AdimNumarasi(durum) > 3 && ekIs == 0
+                ? "Teklif: Garanti kapsamında (atlandı)"
+                : GarantiIslemleri.MusteriMetni(garantiDurumu, r["GarantiSebebi"] as string, Convert.ToInt64(r["IadeMi"]) == 1, ekIs);
+        }
+
+        #region Kargo
+        private void DarTablo(object sender, EventArgs e)
+        {
+            if (dgvGecmis.Columns.Contains("Ariza")) dgvGecmis.Columns["Ariza"].Visible = dgvGecmis.Width >= 900;
+        }
+
+        // Geçmiş tamirde dönüş: "Kargoya verildi · Yurtiçi · takip no …" ya da "Elden"
+        private static string DonusHucresi(int servisId) =>
+            KargoIslemleri.DonusSatiri(KargoIslemleri.Oku(servisId)) ?? "Elden";
+
+        // Aktif kartta Teslime hazır + kargo aşaması (yeni durum yok, aşama kayıttan türetilir)
+        // Ödeme gerçekten alınmadıysa (garanti, ücretsiz yeniden gönderim) "ödeme alındı" denmez
+        private static string KargoAsamaEki(int servisId)
+        {
+            var k = KargoIslemleri.Oku(servisId);
+            return k.Asama switch
+            {
+                KargoAsamasi.OdemeBekliyor => " · kargo için ödeme bekleniyor",
+                KargoAsamasi.KargoBekliyor => KargoIslemleri.Para(k).OdemeAlindi ? " · ödeme alındı, kargo bekliyor" : " · kargo bekliyor",
+                _ => "",
+            };
+        }
+        #endregion
 
         private static int AdimNumarasi(string durum) => durum switch
         {

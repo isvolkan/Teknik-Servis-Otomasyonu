@@ -37,6 +37,9 @@ namespace TeknikServis.Formlar.Giris
         {
             txtAdSoyad.Clear();
             txtTelefon.Clear();
+            txtFisNo.Clear();
+            txtEposta.Clear();
+            txtAdres.Clear();
             txtKullaniciAdi.Clear();
             txtSifre.Clear();
             txtSifre2.Clear();
@@ -45,34 +48,15 @@ namespace TeknikServis.Formlar.Giris
 
         private void btnKaydet_Click(object sender, EventArgs e)
         {
-            string ad = txtAdSoyad.Text.Trim();
-            string telefon = txtTelefon.Text.Trim();
-            string kullaniciAdi = txtKullaniciAdi.Text.Trim();
-
-            string hata = null;
-            if (ad.Length == 0 || telefon.Length == 0 || kullaniciAdi.Length == 0 || txtSifre.Text.Length == 0)
-                hata = "Tüm alanları doldurun.";
-            else if (Yardimci.TelefonRakam(telefon).Length < 10)
-                hata = "Telefon numarası geçersiz.";
-            else if (txtSifre.Text.Length < 4)
-                hata = "Şifre en az 4 karakter olmalı.";
-            else if (txtSifre.Text != txtSifre2.Text)
-                hata = "Şifreler aynı değil.";
-            else if (Convert.ToInt64(Veritabani.Deger("SELECT COUNT(*) FROM Musteriler WHERE KullaniciAdi = @ka",
-                                                       ("@ka", kullaniciAdi))) > 0)
-                hata = "Bu kullanıcı adı alınmış.";
-
+            lblHata.Text = "";
+            string hata = UyelikIslemleri.UyeOl(new UyelikBilgisi(txtAdSoyad.Text, txtTelefon.Text, txtKullaniciAdi.Text,
+                                                                  txtSifre.Text, txtSifre2.Text,
+                                                                  txtFisNo.Text, txtEposta.Text, txtAdres.Text));
             if (hata != null)
             {
                 lblHata.Text = hata;
                 return;
             }
-
-            Veritabani.Calistir(
-                "INSERT INTO Musteriler (AdSoyad, Telefon, KullaniciAdi, SifreHash, TemaKoyu, KayitTarihi) " +
-                "VALUES (@ad, @tel, @ka, @s, 0, @t)",
-                ("@ad", ad), ("@tel", telefon), ("@ka", kullaniciAdi),
-                ("@s", Guvenlik.Ozet(txtSifre.Text)), ("@t", Yardimci.VeritabaniTarihi(DateTime.Now)));
 
             GirisBasarili?.Invoke(this, new GirisSonucuEventArgs(GirisTuru.UyeOlundu));
         }

@@ -1,5 +1,4 @@
 using System.Data;
-using System.Globalization;
 using TeknikServis.Formlar;
 using TeknikServis.Siniflar;
 
@@ -8,7 +7,7 @@ namespace TeknikServis.Ekranlar
     /// <summary>Model kataloğu (Müdür): solda cihaz türleri, sağda seçili türün modelleri.</summary>
     public partial class ModelKatalogu : UserControl
     {
-        private record Tur(int Id, string Ad, int ModelSayisi);
+        private record Tur(int Id, string Ad, int ModelSayisi, string TasimaSinifi);
         private record ModelSatiri(int Id, Image Foto);
 
         private const string TumMarkalar = "Tüm markalar";
@@ -22,6 +21,9 @@ namespace TeknikServis.Ekranlar
         private void ModelKatalogu_Load(object sender, EventArgs e)
         {
             Yardimci.TabloBicimle(dgvModeller);
+            // Kargo ücreti türün taşıma sınıfına göre seçilir
+            cmbTasima.Format += (s, e) => e.Value = TasimaSinifi.Etiket((string)e.ListItem);
+            cmbTasima.Items.AddRange(TasimaSinifi.Hepsi);
             TurleriListele();
         }
 
@@ -31,21 +33,21 @@ namespace TeknikServis.Ekranlar
         {
             if (seciliId == 0) seciliId = SeciliTur?.Id ?? 0;
             var tablo = Veritabani.Tablo(
-                "SELECT t.TurID, t.TurAdi, COUNT(m.ModelID) AS Sayi FROM CihazTurleri t " +
+                "SELECT t.TurID, t.TurAdi, t.TasimaSinifi, COUNT(m.ModelID) AS Sayi FROM CihazTurleri t " +
                 "LEFT JOIN Modeller m ON m.TurID = t.TurID GROUP BY t.TurID ORDER BY t.TurID");
 
             dolduruluyor = true;
             lstTurler.Items.Clear();
             foreach (DataRow r in tablo.Rows)
             {
-                var tur = new Tur(Convert.ToInt32(r["TurID"]), (string)r["TurAdi"], Convert.ToInt32(r["Sayi"]));
+                var tur = new Tur(Convert.ToInt32(r["TurID"]), (string)r["TurAdi"], Convert.ToInt32(r["Sayi"]), (string)r["TasimaSinifi"]);
                 lstTurler.Items.Add(tur);
                 if (tur.Id == seciliId) lstTurler.SelectedItem = tur;
             }
             if (lstTurler.SelectedIndex < 0 && lstTurler.Items.Count > 0) lstTurler.SelectedIndex = 0;
             dolduruluyor = false;
 
-            txtTur.Text = SeciliTur?.Ad ?? "";
+            TurAlanlariniDoldur();
             MarkalariDoldur(seciliModelId);
         }
 
@@ -116,9 +118,17 @@ namespace TeknikServis.Ekranlar
         private void lstTurler_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (dolduruluyor) return;
-            txtTur.Text = SeciliTur?.Ad ?? "";
+            TurAlanlariniDoldur();
             MarkalariDoldur();
         }
+
+        private void TurAlanlariniDoldur()
+        {
+            txtTur.Text = SeciliTur?.Ad ?? "";
+            cmbTasima.SelectedItem = SeciliTur?.TasimaSinifi ?? TasimaSinifi.Buyuk;
+        }
+
+        private string SeciliTasima => cmbTasima.SelectedItem as string ?? TasimaSinifi.Buyuk;
 
         private void cmbMarka_SelectedIndexChanged(object sender, EventArgs e)
         {
@@ -138,11 +148,10 @@ namespace TeknikServis.Ekranlar
         // Tür adı boş ya da başka türde kullanılıyorsa uyarır
         private bool TurAdiUygun(string ad, int haricId)
         {
-            var turkce = new CultureInfo("tr-TR");
             string hata = null;
             if (ad.Length == 0) hata = "Tür adını yazın.";
             else if (lstTurler.Items.Cast<Tur>().Any(t => t.Id != haricId &&
-                     string.Compare(t.Ad, ad, turkce, CompareOptions.IgnoreCase) == 0))
+                     TrArama.Ayni(t.Ad, ad)))
                 hata = "Bu adda bir tür zaten var.";
             if (hata == null) return true;
             MessageBox.Show(this, hata, "Cihaz türü", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -151,19 +160,42 @@ namespace TeknikServis.Ekranlar
 
         private void btnTurEkle_Click(object sender, EventArgs e)
         {
-            string ad = txtTur.Text.Trim();
+            string ad = GirdiDenetimi.Temizle(txtTur.Text);
             if (!TurAdiUygun(ad, 0)) return;
-            long id = Veritabani.Ekle("INSERT INTO CihazTurleri (TurAdi) VALUES (@a)", ("@a", ad));
-            TurleriListele((int)id);
+            TurIslem(() => (int)Yazma.Ekle("INSERT INTO CihazTurleri (TurAdi, TasimaSinifi) VALUES (@a, @s)", ("@a", ad), ("@s", SeciliTasima)));
         }
+
+        // Tür işlemleri ortak: hata iletisi gösterilir, başarılıysa işlemin döndürdüğü tür seçilir
+        private void TurIslem(Func<int> islem)
+        {
+            int id;
+            try
+            {
+                id = islem();
+            }
+            catch (InvalidOperationException hata)
+            {
+                MessageBox.Show(this, HataBildirimi.Cevir(hata), "Cihaz türü", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            TurleriListele(id);
+        }
+
+        private static Alan[] Alanlar(string ad, string tasima) => new Alan[]
+        {
+            new("TurAdi", "Tür adı", ad), new("TasimaSinifi", "Taşıma sınıfı", tasima)
+        };
 
         private void btnTurAdlandir_Click(object sender, EventArgs e)
         {
             var tur = SeciliTur;
-            string ad = txtTur.Text.Trim();
+            string ad = GirdiDenetimi.Temizle(txtTur.Text);
             if (tur == null || !TurAdiUygun(ad, tur.Id)) return;
-            Veritabani.Calistir("UPDATE CihazTurleri SET TurAdi = @a WHERE TurID = @id", ("@a", ad), ("@id", tur.Id));
-            TurleriListele(tur.Id);
+            TurIslem(() =>
+            {
+                Yazma.Guncelle("CihazTurleri", "TurID", tur.Id, Yazma.Degisen(Alanlar(tur.Ad, tur.TasimaSinifi), Alanlar(ad, SeciliTasima)));
+                return tur.Id;
+            });
         }
 
         private void btnYeni_Click(object sender, EventArgs e) => DuzenleAc(null);

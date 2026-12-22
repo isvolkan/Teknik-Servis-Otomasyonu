@@ -123,12 +123,12 @@ namespace TeknikServis.Ekranlar
             //
             // dgvRapor
             //
-            dgvRapor.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvRapor.ColumnHeadersHeight = 34;
             dgvRapor.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             dgvRapor.Dock = DockStyle.Fill;
             dgvRapor.Name = "dgvRapor";
             dgvRapor.RowTemplate.Height = 30;
+            dgvRapor.RowTemplate.MinimumHeight = 30;
             dgvRapor.TabIndex = 0;
             dgvRapor.CellFormatting += dgvRapor_CellFormatting;
             //

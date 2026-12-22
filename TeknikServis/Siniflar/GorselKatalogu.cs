@@ -34,7 +34,7 @@ namespace TeknikServis.Siniflar
     /// </summary>
     public sealed partial class GorselKatalogu
     {
-        /// <summary>Ana programın kullandığı strateji (testler/GorselKatalogu/SONUC.md'ye bakın).</summary>
+        /// <summary>Ana programın kullandığı strateji.</summary>
         public const EslestirmeStratejisi VarsayilanStrateji = EslestirmeStratejisi.EsAd;
         /// <summary>Bulanık stratejide belirteç başına en düşük benzerlik (1 = birebir).</summary>
         public const double VarsayilanBulanikEsik = 0.80;

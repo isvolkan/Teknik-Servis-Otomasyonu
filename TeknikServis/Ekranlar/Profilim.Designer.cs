@@ -225,6 +225,7 @@ namespace TeknikServis.Ekranlar
             pnlSifre.Name = "pnlSifre";
             pnlSifre.Size = new Size(696, 120);
             pnlSifre.Tag = "yuzey";
+            pnlSifre.Resize += pnlSifre_Resize;
             //
             // lblSifreBaslik
             //

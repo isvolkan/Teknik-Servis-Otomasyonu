@@ -12,6 +12,7 @@ namespace TeknikServis
         [STAThread]
         static int Main(string[] args)
         {
+            Kultur.Kur();
             if (args.Length >= 2 && args[0] == "--ekran-goruntusu")
             {
                 // Rapor görselleri: ölçeklemesiz (96 dpi), hata penceresi açmadan
@@ -22,6 +23,14 @@ namespace TeknikServis
                 return EkranGoruntusu.Calistir(args[1]);
             }
 
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (_, e) => HataBildirimi.Beklenmeyen(e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            {
+                // Program artık sürdürülemez: Windows'un çökme penceresi yerine kendi iletimizle kapan
+                if (e.ExceptionObject is Exception hata) HataBildirimi.Beklenmeyen(hata);
+                Environment.Exit(1);
+            };
             ApplicationConfiguration.Initialize();
 
             using (var acilis = new Acilis())

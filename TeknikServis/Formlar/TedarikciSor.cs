@@ -21,7 +21,7 @@ namespace TeknikServis.Formlar
 
         private void btnTamam_Click(object sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(txtTedarikci.Text))
+            if (GirdiDenetimi.Bos(txtTedarikci.Text))
             {
                 lblHata.Text = "Tedarikçi adını girin.";
                 txtTedarikci.Focus();

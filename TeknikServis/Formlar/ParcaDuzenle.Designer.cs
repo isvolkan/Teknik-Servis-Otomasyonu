@@ -27,13 +27,13 @@ namespace TeknikServis.Formlar
             lblModel = new Label();
             cmbModel = new ComboBox();
             lblStok = new Label();
-            nudStok = new NumericUpDown();
+            nudStok = new TeknikServis.Siniflar.SayiKutusu();
             lblKritik = new Label();
-            nudKritik = new NumericUpDown();
+            nudKritik = new TeknikServis.Siniflar.SayiKutusu();
             lblAlis = new Label();
-            nudAlis = new NumericUpDown();
+            nudAlis = new TeknikServis.Siniflar.SayiKutusu();
             lblSatis = new Label();
-            nudSatis = new NumericUpDown();
+            nudSatis = new TeknikServis.Siniflar.SayiKutusu();
             lblFoto = new Label();
             picFoto = new PictureBox();
             btnFotoSec = new Button();
@@ -123,6 +123,7 @@ namespace TeknikServis.Formlar
             nudStok.Name = "nudStok";
             nudStok.Size = new Size(150, 25);
             nudStok.TabIndex = 3;
+            nudStok.TamSayi = true;
             //
             // lblKritik
             //
@@ -138,6 +139,7 @@ namespace TeknikServis.Formlar
             nudKritik.Name = "nudKritik";
             nudKritik.Size = new Size(150, 25);
             nudKritik.TabIndex = 4;
+            nudKritik.TamSayi = true;
             //
             // lblAlis
             //
@@ -297,13 +299,13 @@ namespace TeknikServis.Formlar
         private Label lblModel;
         private ComboBox cmbModel;
         private Label lblStok;
-        private NumericUpDown nudStok;
+        private TeknikServis.Siniflar.SayiKutusu nudStok;
         private Label lblKritik;
-        private NumericUpDown nudKritik;
+        private TeknikServis.Siniflar.SayiKutusu nudKritik;
         private Label lblAlis;
-        private NumericUpDown nudAlis;
+        private TeknikServis.Siniflar.SayiKutusu nudAlis;
         private Label lblSatis;
-        private NumericUpDown nudSatis;
+        private TeknikServis.Siniflar.SayiKutusu nudSatis;
         private Label lblFoto;
         private PictureBox picFoto;
         private Button btnFotoSec;

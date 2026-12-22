@@ -7,6 +7,8 @@ namespace TeknikServis.Ekranlar
     /// <summary>Bildirimler ekranı (Müşteri): okunmamışlar kalın, tıklayınca okundu + Servis Detayı.</summary>
     public partial class BildirimlerEkrani : UserControl
     {
+        private Font kalin;
+
         public BildirimlerEkrani()
         {
             InitializeComponent();
@@ -16,6 +18,8 @@ namespace TeknikServis.Ekranlar
         private void BildirimlerEkrani_Load(object sender, EventArgs e)
         {
             Yardimci.TabloBicimle(dgvBildirimler);
+            kalin = new Font(dgvBildirimler.Font, FontStyle.Bold);
+            Disposed += (_, _) => kalin.Dispose();
             ListeyiYukle();
         }
 
@@ -23,6 +27,7 @@ namespace TeknikServis.Ekranlar
         {
             dgvBildirimler.Columns.Clear();
             dgvBildirimler.AutoGenerateColumns = false;
+            Yardimci.SatirlariSar(dgvBildirimler); // dar pencerede bildirim kesilmez, alt satıra iner
 
             dgvBildirimler.Columns.Add(new DataGridViewTextBoxColumn { Name = "OkunduDurum", HeaderText = "Durum", Width = 92 });
             dgvBildirimler.Columns.Add(new DataGridViewTextBoxColumn { Name = "FisNo", HeaderText = "Fiş no", Width = 128 });
@@ -63,6 +68,7 @@ namespace TeknikServis.Ekranlar
                     TarihMetni(r["Tarih"])
                 );
                 dgvBildirimler.Rows[idx].Tag = new BildirimSatir(bildirimId, servisId, okundu);
+                if (!okundu) dgvBildirimler.Rows[idx].DefaultCellStyle.Font = kalin;
             }
 
             lblOzet.Text = dt.Rows.Count == 0
@@ -78,7 +84,6 @@ namespace TeknikServis.Ekranlar
 
             if (!s.Okundu)
             {
-                e.CellStyle.Font = new Font(dgvBildirimler.Font, FontStyle.Bold);
                 if (dgvBildirimler.Columns[e.ColumnIndex].Name == "OkunduDurum")
                 {
                     e.CellStyle.ForeColor = Tema.Vurgu;
@@ -97,7 +102,7 @@ namespace TeknikServis.Ekranlar
 
             if (!satir.Okundu)
             {
-                Veritabani.Calistir("UPDATE Bildirimler SET Okundu = 1 WHERE BildirimID = @id", ("@id", satir.BildirimId));
+                Yazma.Calistir("UPDATE Bildirimler SET Okundu = 1 WHERE BildirimID = @id", ("@id", satir.BildirimId));
                 Gezinti.UstBilgiyiYenile();
             }
             Gezinti.ServisDetayiAc(satir.ServisId);
@@ -105,7 +110,7 @@ namespace TeknikServis.Ekranlar
 
         private void btnTumunuOku_Click(object sender, EventArgs e)
         {
-            Veritabani.Calistir(
+            Yazma.Calistir(
                 "UPDATE Bildirimler SET Okundu = 1 " +
                 "WHERE Okundu = 0 AND ServisID IN (" +
                 "  SELECT s.ServisID FROM ServisKayitlari s " +

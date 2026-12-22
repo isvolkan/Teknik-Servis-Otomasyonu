@@ -31,38 +31,142 @@ namespace TeknikServis.Siniflar
             return baglanti;
         }
 
-        /// <summary>Veritabanı yoksa oluşturur ve örnek veriyi yükler.</summary>
+        // Yalnız testler: Hazirla göçten sonra hata versin diye (üretimde hep null)
+        internal static Action HazirlaKancasi;
+
+        /// <summary>Son Hazirla'nın kullanıcıya söylemesi gereken (yarıda kalmış geri yükleme geri alındı); yoksa null.</summary>
+        public static string AcilisBildirimi { get; private set; }
+
+        // Örnek veri burada kurulur; bitince veritabanı tek adımda yerine geçer
+        internal static readonly string KurulumKlasoru = Path.Combine(AppContext.BaseDirectory, "kurulum.gecici");
+        internal static string KurulumDosyasi => Path.Combine(KurulumKlasoru, "teknikservis.db");
+        internal static string KurulumFotoKlasoru => Path.Combine(KurulumKlasoru, "Fotograflar");
+
+        /// <summary>
+        /// Veritabanı yoksa ya da kurulumu yarım kaldıysa örnek veriyle kurar; varsa şemasını güncel sürüme getirir (Goc).
+        /// Yarıda kalmış sıfırlama ya da geri yükleme varsa önce o geri alınır.
+        /// </summary>
         public static void Hazirla()
+        {
+            AcilisBildirimi = null;
+            using var kilit = Kilitle(60);
+            AcilisBildirimi = Yedekleme.YarimKalaniGeriAl();
+            HazirlaKilitli();
+        }
+
+        // Kilit çağıranda
+        internal static void HazirlaKilitli()
         {
             Directory.CreateDirectory(FotoKlasoru);
             GorselKatalogu.Cikar();
-            bool yeni = !File.Exists(DosyaYolu);
+            YazilabilirDenetle();
 
-            using var baglanti = Baglanti();
+            bool dosyaVar = File.Exists(DosyaYolu);
+            if (!dosyaVar || KurulumuYarimMi())
+            {
+                try
+                {
+                    GeciciKur();
+                    SqliteConnection.ClearAllPools();
+                    DosyaIslemleri.KlasorKopyala(KurulumFotoKlasoru, FotoKlasoru);
+                    Yedekleme.GunlukDosyalariniSil(); // silinmiş veritabanından kalan günlük yenisine uygulanmasın
+                    File.Move(KurulumDosyasi, DosyaYolu, overwrite: dosyaVar);
+                }
+                finally
+                {
+                    DosyaIslemleri.KlasorSil(KurulumKlasoru);
+                }
+            }
+            else
+            {
+                using var baglanti = Baglanti();
+                SemaKur(baglanti, Goc.GuncelSurum);
+            }
+            HazirlaKancasi?.Invoke();
+            GorselKatalogu.Gecir();
+        }
+
+        /// <summary>
+        /// Kurulum, yedek, sıfırlama ve geri yükleme aynı klasördeki programlar arasında sırayla yapılır.
+        /// Kilit dosyası açık tutulur; süreç kapanınca kendiliğinden bırakılır.
+        /// </summary>
+        internal static IDisposable Kilitle(int saniye)
+        {
+            var son = DateTime.UtcNow.AddSeconds(saniye);
+            while (true)
+            {
+                try
+                {
+                    return new FileStream(DosyaYolu + ".kilit", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    throw new InvalidOperationException("Program klasörüne yazılamıyor (salt okunur ya da korumalı): " + AppContext.BaseDirectory +
+                        "\nProgramı yazma izni olan bir klasöre kopyalayın.", ex);
+                }
+                catch (IOException ex)
+                {
+                    if (DateTime.UtcNow > son)
+                        throw new InvalidOperationException("Programın başka bir kopyası şu anda veriyi hazırlıyor. Biraz sonra yeniden deneyin.", ex);
+                    Thread.Sleep(50);
+                }
+            }
+        }
+
+        /// <summary>Örnek veriyle dolu veritabanını ve fotoğraflarını geçici klasörde kurar; canlı veriye dokunmaz.</summary>
+        internal static void GeciciKur()
+        {
+            DosyaIslemleri.KlasorSil(KurulumKlasoru);
+            Directory.CreateDirectory(KurulumFotoKlasoru);
+            using var baglanti = new SqliteConnection(new SqliteConnectionStringBuilder
+                { DataSource = KurulumDosyasi, ForeignKeys = true, Pooling = false }.ToString());
+            baglanti.Open();
+            SemaKur(baglanti, Goc.GuncelSurum);
+            OrnekVeri.Yukle(baglanti, KurulumFotoKlasoru);
+        }
+
+        /// <summary>Tabloları kurar ve göç adımlarını verilen sürüme kadar uygular.</summary>
+        internal static void SemaKur(SqliteConnection baglanti, int surum)
+        {
+            Goc.SurumDenetle(baglanti); // yeni sürüm veritabanına TabloSql bile dokunmasın
             using (var komut = baglanti.CreateCommand())
             {
                 komut.CommandText = TabloSql;
                 komut.ExecuteNonQuery();
             }
+            Goc.Uygula(baglanti, Goc.Adimlar.Take(surum).ToList());
+        }
 
-            if (!yeni)
+        // Hiçbir tabloda kullanıcı verisi yok: 0 bayt dosya ya da yarıda kesilmiş kurulum. Kargo firmalarını göç ekler (ilk 5).
+        private static bool KurulumuYarimMi()
+        {
+            using var baglanti = Baglanti();
+            Goc.SurumDenetle(baglanti);
+            using var komut = baglanti.CreateCommand();
+            komut.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite~_%' ESCAPE '~'";
+            var tablolar = new List<string>();
+            using (var okuyucu = komut.ExecuteReader())
+                while (okuyucu.Read()) tablolar.Add(okuyucu.GetString(0));
+            foreach (string tablo in tablolar)
             {
-                GorselKatalogu.Gecir();
-                return;
+                komut.CommandText = $"SELECT EXISTS (SELECT 1 FROM \"{tablo.Replace("\"", "\"\"")}\"" + (tablo == "KargoFirmalari" ? " WHERE FirmaID > 5)" : ")");
+                if ((long)komut.ExecuteScalar() == 1) return false;
             }
+            return true;
+        }
+
+        private static void YazilabilirDenetle()
+        {
+            if (!File.Exists(DosyaYolu)) return;
             try
             {
-                OrnekVeri.Yukle();
+                using var dosya = new FileStream(DosyaYolu, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
             }
-            catch
+            catch (UnauthorizedAccessException ex)
             {
-                // Yarım kalmış veritabanı bırakma; bir sonraki açılışta baştan kurulsun
-                baglanti.Close();
-                SqliteConnection.ClearAllPools();
-                File.Delete(DosyaYolu);
-                throw;
+                throw new InvalidOperationException("Veritabanı dosyası salt okunur, değişiklikler kaydedilemez:\n" + DosyaYolu +
+                    "\n\nDosyanın özelliklerinden \"Salt okunur\" işaretini kaldırıp programı yeniden açın.", ex);
             }
-            GorselKatalogu.Gecir();
         }
 
         /// <summary>INSERT/UPDATE/DELETE çalıştırır, etkilenen satır sayısını döndürür.</summary>
@@ -104,16 +208,19 @@ namespace TeknikServis.Siniflar
             return (long)komut.ExecuteScalar();
         }
 
-        private static SqliteCommand KomutHazirla(SqliteConnection baglanti, string sql, (string ad, object deger)[] parametreler)
+        internal static SqliteCommand KomutHazirla(SqliteConnection baglanti, string sql, (string ad, object deger)[] parametreler,
+                                                   SqliteTransaction islem = null)
         {
             var komut = baglanti.CreateCommand();
+            komut.Transaction = islem;
             komut.CommandText = sql;
             foreach (var (ad, deger) in parametreler)
                 komut.Parameters.AddWithValue(ad, deger ?? DBNull.Value);
             return komut;
         }
 
-        // 15 tablonun tanımı (PROJE-PLANI.md "Veritabanı" bölümü)
+        // Sürüm 0: ilk 15 tablo. Sonraki değişiklikler Goc.cs'deki adımlardadır;
+        // bu metin değiştirilmez, yoksa yeni ve göç etmiş veritabanları ayrışır.
         private const string TabloSql = @"
 CREATE TABLE IF NOT EXISTS Kullanicilar (
     KullaniciID  INTEGER PRIMARY KEY AUTOINCREMENT,
