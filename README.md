@@ -1,6 +1,6 @@
 # TeknikServis Pro — Teknik Servis Ürün Takip Otomasyonu
 
-Bu proje, Görsel Programlama II dersi için hazırladığım **TeknikServis Pro** adlı teknik servis ürün takip otomasyonudur.
+Bu proje, Görsel Programlama II dersi için hazırladığımız **TeknikServis Pro** adlı teknik servis ürün takip otomasyonudur.
 Bir teknik servise gelen cihazın kabulünden teslimine kadar bütün süreci takip eder: kabul ve ön kontrol, tamir teklifi,
 parça talebi ve stok, tamir, son kontrol, teslim ya da kargo ve ödeme. Personel rollerine göre ayrı ekranlar sunar; müşteriler de
 üye olarak ya da üye olmadan fiş numarası ve telefonla cihazlarının durumunu görebilir.
